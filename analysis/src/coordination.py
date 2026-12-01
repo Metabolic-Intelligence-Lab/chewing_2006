@@ -95,13 +95,18 @@ def coordination_official(extra: dict) -> dict:
     oral_proc = np.nan
     chews_before = np.nan
     if events and phases:
-        import official
         first_ev = min(s for s, _ in events)
         first_ph = min(s for s, _ in phases)
         oral_proc = (first_ev - first_ph) / fs
-        segs, _, _, _ = official.segment_active_parts(
-            mast[:first_ev], sample_period=1.0 / fs)
-        chews_before = len(segs)
+        pk = extra.get("cycle_peaks_s")
+        if pk is not None:
+            # peak-based chewing cycles before the first event (chew_cycles.py)
+            chews_before = int(np.sum(np.asarray(pk, float) < first_ev / fs))
+        else:
+            import official
+            segs, _, _, _ = official.segment_active_parts(
+                mast[:first_ev], sample_period=1.0 / fs)
+            chews_before = len(segs)
 
     return dict(
         # chews_per_swallow := (total chew count) / (total swallow count).

@@ -70,7 +70,7 @@ def contact_sheet(ids, official_res, recs, outpath, ncol=3):
     fig.suptitle("Borderline swallows — red=official event, blue dashed=amplitude-gated",
                  fontsize=10)
     fig.tight_layout(rect=[0, 0, 1, 0.98])
-    fig.savefig(outpath, dpi=120); plt.close(fig)
+    fig.savefig(outpath, dpi=300); plt.close(fig)
 
 
 def agreement(df, official_res, recs):

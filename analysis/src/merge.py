@@ -36,6 +36,9 @@ META_MAP = {
     "CHEWING_HANDGRIP dx": "handgrip_dx",
     "CHEWING_HANDGRIP sx": "handgrip_sx",
     "CHEWING_Vo2_max": "vo2max",
+    # real-time counts of the acquisition dashboard, transcribed by the operator (revision f: S3 only)
+    "CHEWING_N morsi": "device_chews",
+    "CHEWING_N deglutizioni": "device_swallows",
     "QUESTIONARI_Inserisci la tua\xa0età (in anni):": "age",
     "QUESTIONARI_Inserisci il tuo genere": "sex",
     "QUESTIONARI_Inserisci la tua\xa0altezza\xa0(cm):": "height_cm",
@@ -59,7 +62,7 @@ META_MAP = {
 }
 NUMERIC_META = ["weight_kg", "bmi", "fat_pct", "muscle_pct", "visceral_fat",
                 "resting_metab", "handgrip_dx", "handgrip_sx", "vo2max",
-                "age", "height_cm"]
+                "age", "height_cm", "device_chews", "device_swallows"]
 
 
 def _to_num(val):
@@ -78,7 +81,10 @@ def _to_num(val):
 
 
 def signal_table(raw_dir: str, res=None) -> pd.DataFrame:
+    import chew_cycles
     res = res or official.analyze_all(raw_dir)
+    cycles = chew_cycles.extract_cycles(res)
+    per_rec = chew_cycles.per_recording(cycles, res).set_index("ID")
     rows = []
     for rid, (summary, extra) in res.items():
         fs = extra["fs"]
@@ -89,27 +95,42 @@ def signal_table(raw_dir: str, res=None) -> pd.DataFrame:
         isi = float(np.diff(np.array(ev_starts) / fs).mean()) if len(ev_starts) > 1 else np.nan
         sw_dur = float(np.mean([(e - s) / fs for s, e in events])) if events else np.nan
         sw_peak = float(np.mean([extra["deg"][s:e].max() for s, e in events])) if events else np.nan
-        extra["n_chews"] = summary["number of chews"]
+        pr = per_rec.loc[int(rid)]
+        cyc_peaks = cycles.loc[cycles.ID == int(rid), "t_peak_s"].to_numpy(float) if len(cycles) else np.array([])
+        # chew counts are peak-based chewing cycles; the legacy run count is kept
+        # for the comparison in the Supporting Information only
+        extra["n_chews"] = int(pr.cyc_n)
+        extra["cycle_peaks_s"] = cyc_peaks
         row = dict(summary)
         row["ID"] = int(rid)
         # snake_case aliases (chewing)
         row.update(dict(
             duration_s=dur,
             chew_phases=summary["number of chewing events"],
-            chew_n=summary["number of chews"],
+            chew_n=int(pr.cyc_n),
+            chew_n_legacy=summary["number of chews"],
+            chew_tcyc_legacy_s=summary["Cycle Time"],
             chew_active_s=summary["chewing time_s"],
             chew_work=summary["work"],
             chew_work_rate=summary["work rate"],
-            chew_tcyc_s=summary["Cycle Time"],
-            chew_rate_hz=(summary["number of chews"] / dur) if dur else np.nan,
+            chew_tcyc_s=pr.cycle_dur_med,
+            chew_rate_hz=(pr.cyc_n / summary["chewing time_s"]) if summary["chewing time_s"] else np.nan,
+            chew_freq_hz=pr.chew_freq_hz, ici_cv=pr.ici_cv,
+            cycle_peak_med=pr.cycle_peak_med, cycle_rise_med=pr.cycle_rise_med,
+            bout_n=int(pr.bout_n), bout_dur_s=pr.bout_dur_s, first_bout_s=pr.first_bout_s,
+            cycles_per_bout=pr.cycles_per_bout, cycles_first_bout=int(pr.cycles_first_bout),
+            bout_rate_per_min=(pr.bout_n / dur * 60.0) if dur else np.nan,
             # swallowing
             swallow_events=summary["number of deglutition events"],
-            swallow_n=summary["number of deglutition"],
+            # swallow_n = number of PSEs (events); the legacy count of active
+            # sub-runs inside the events is kept apart as swallow_runs_n
+            swallow_n=summary["number of deglutition events"],
+            swallow_runs_n=summary["number of deglutition"],
             swallow_active_s=summary["deglutition time_s"],
             swallow_work=summary["deglutition work"],
             swallow_work_rate=summary["deglutition work rate"],
             swallow_tcyc_s=summary["deglutition cycle time"],
-            swallow_rate_per_min=(summary["number of deglutition"] / dur * 60.0) if dur else np.nan,
+            swallow_rate_per_min=(summary["number of deglutition events"] / dur * 60.0) if dur else np.nan,
             swallow_dur_mean=sw_dur, swallow_peak_mean=sw_peak,
             inter_swallow_interval_s=isi,
             swallow_active_frac=(summary["deglutition time_s"] / dur) if dur else np.nan,
@@ -143,8 +164,8 @@ def metadata_table(db_path: str) -> pd.DataFrame:
     return m
 
 
-def build_master(raw_dir: str, db_path: str) -> pd.DataFrame:
-    res = official.analyze_all(raw_dir)            # computed once, reused
+def build_master(raw_dir: str, db_path: str, res=None) -> pd.DataFrame:
+    res = res or official.analyze_all(raw_dir)     # computed once, reused
     sig = signal_table(raw_dir, res=res)
     # per-subject swallow-morphology aggregates (raw)
     events = morph.build_event_table(raw_dir, official_res=res)
@@ -154,10 +175,11 @@ def build_master(raw_dir: str, db_path: str) -> pd.DataFrame:
     meta = metadata_table(db_path)
     # inner join: keep only subjects present in the final official database
     df = sig.merge(meta, on="ID", how="inner")
-    # minors are excluded from the dataset entirely (adults-only cohort)
+    # analysis cohort: adults with a database record (minors excluded, PI decision)
     df = df[df["age"] >= 18].reset_index(drop=True)
+    df["in_cohort"] = True
     df["is_adult"] = True
-    df["valid_swallow"] = df["swallow_n"] > 0
+    df["valid_swallow"] = df["swallow_events"] > 0
     return df
 
 
@@ -169,5 +191,4 @@ if __name__ == "__main__":
     df = build_master(str(base / "dati_raw"), str(base / DB_FINAL))
     df.to_csv(out / "master_dataset.csv", index=False)
     print("master_dataset.csv:", df.shape)
-    print("adults:", int(df.is_adult.sum()), "| valid_swallow:", int(df.valid_swallow.sum()),
-          "| adults+valid:", int((df.is_adult & df.valid_swallow).sum()))
+    print("cohort:", int(df.in_cohort.sum()), "| adults:", int(df.is_adult.sum()), "| valid_swallow:", int(df.valid_swallow.sum()))

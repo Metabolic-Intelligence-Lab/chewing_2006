@@ -7,7 +7,7 @@ D - age/sex effects
 
 Conventions: Spearman correlations (non-normal features), Mann-Whitney for
 group tests, Benjamini-Hochberg FDR within each test family, bootstrap CIs for r.
-Primary cohort = adults (>=18); swallowing/coordination metrics restricted to
+Primary cohort = adults (>=18) with a database record; swallowing/coordination metrics restricted to
 valid-swallow subjects.
 """
 from __future__ import annotations
@@ -106,7 +106,7 @@ def add_fdr(df, pcol="p", out="p_fdr"):
 
 # ---------- focus analyses ----------
 def focus_A_coordination(df):
-    d = df[df.is_adult & df.valid_swallow]
+    d = df[df.in_cohort & df.valid_swallow]
     pairs = [("chew_work_rate", "swallow_work_rate"), ("chew_n", "swallow_n"),
              ("chew_active_s", "swallow_active_s"), ("chew_work_rate", "swallow_n"),
              ("chew_n", "post_phase_swallow_latency_s")]
@@ -116,8 +116,24 @@ def focus_A_coordination(df):
     return res, desc
 
 
+def coupling_partials(df):
+    """Intensity coupling (chewing vs swallowing work rate) after partialling
+    out candidate shared-gain confounders: body size/adiposity (BMI, % fat),
+    which attenuate sEMG amplitude at both sites, and age/sex."""
+    d = df[df.in_cohort & df.valid_swallow]
+    x, y = "chew_work_rate", "swallow_work_rate"
+    sets = [("none", ()), ("bmi", ("bmi",)), ("fat_pct", ("fat_pct",)),
+            ("age+sex", ("age", "sex")), ("bmi+age+sex", ("bmi", "age", "sex")),
+            ("fat_pct+age+sex", ("fat_pct", "age", "sex"))]
+    rows = []
+    for name, cov in sets:
+        r = partial_spearman(d, x, y, covars=cov) if cov else spearman_ci(d[x], d[y])
+        rows.append(dict(covariates=name, n=r["n"], r=r["r"], p=r["p"]))
+    return pd.DataFrame(rows)
+
+
 def focus_B_body(df):
-    d = df[df.is_adult]
+    d = df[df.in_cohort]
     feats = CHEW_FEATURES + ["chews_per_swallow", "swallow_work_rate"]
     rows = []
     for f in feats:
@@ -148,7 +164,7 @@ def focus_C_clinical(df):
               ("prosthesis_bin", "dental_prosthesis", _yes),
               ("headache_bin", "headache", _yes),
               ("chew_asym_bin", "chew_side", _yes)]
-    d = df[df.is_adult].copy()
+    d = df[df.in_cohort].copy()
     feats = CHEW_FEATURES + ["chews_per_swallow", "swallow_work_rate",
                              "frac_phases_with_swallow"]
     rows = []
@@ -167,7 +183,7 @@ def focus_C_clinical(df):
 
 
 def focus_D_age_sex(df):
-    d = df[df.is_adult]
+    d = df[df.in_cohort]
     feats = CHEW_FEATURES + COORD_FEATURES + ["swallow_work_rate", "swallow_n"]
     age_rows, sex_rows = [], []
     for f in feats:
@@ -182,7 +198,7 @@ def focus_D_age_sex(df):
 def correlation_matrix(df):
     """Coordination-focused Spearman matrix: chewing + swallowing + coordination
     features only (the body-composition / clinical axes are out of scope now)."""
-    d = df[df.is_adult & df.valid_swallow]
+    d = df[df.in_cohort & df.valid_swallow]
     cols = CHEW_FEATURES + SWALLOW_FEATURES + ["chews_per_swallow",
             "swallows_per_phase", "xcorr_peak", "xcorr_lag_s",
             "coactivation_jaccard", "post_phase_swallow_latency_s",
@@ -202,6 +218,8 @@ def run(master_csv, outdir):
     df = pd.read_csv(master_csv)
     A_res, A_desc = focus_A_coordination(df)
     cmat = correlation_matrix(df)
+    partials = coupling_partials(df)
+    partials.to_csv(f"{outdir}/tables/A_coordination_partials.csv", index=False)
 
     A_res.to_csv(f"{outdir}/tables/A_coordination_corr.csv", index=False)
     A_desc.to_csv(f"{outdir}/tables/A_coordination_describe.csv")

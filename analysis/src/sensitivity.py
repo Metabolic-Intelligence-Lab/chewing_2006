@@ -52,14 +52,18 @@ PHASE_GRID = {
 }
 
 
-def _load(raw_dir):
-    """Pre-load adjusted signals per subject (avoids re-reading files)."""
+def _load(raw_dir, ids=None):
+    """Pre-load adjusted signals per subject (avoids re-reading files).
+    `ids` restricts the sweep to the analysis cohort."""
     sig = {}
+    ids = None if ids is None else {int(i) for i in ids}
     for fn in sorted(os.listdir(raw_dir)):
         if not fn.lower().endswith(".txt"):
             continue
         fid = official.parse_id(fn)
         if fid is None:
+            continue
+        if ids is not None and int(fid) not in ids:
             continue
         arr = official.load_and_preprocess_data(os.path.join(raw_dir, fn))
         if arr.size == 0:
@@ -89,16 +93,16 @@ def counts_for(sig, deg_kw, phase_kw):
     return out
 
 
-def summarise(counts, base, adults, dysph):
+def summarise(counts, base, cohort_df, dysph):
     ids = list(counts)
     n = np.array([counts[i][0] for i in ids])
     n_base = np.array([base[i][0] for i in ids])
     mask = (n_base > 0) | (n > 0)
     rho = spearmanr(n[mask], n_base[mask]).statistic if mask.sum() > 3 else np.nan
-    # dysphagia robustness on adults with >=1 swallow under this setting
+    # dysphagia robustness on cohort participants with >=1 swallow under this setting
     adf = pd.DataFrame({"ID": ids,
                         "isi": [counts[i][1] for i in ids],
-                        "n": n}).merge(adults[["ID"]], on="ID", how="inner")
+                        "n": n}).merge(cohort_df[["ID"]], on="ID", how="inner")
     adf = adf.merge(dysph, on="ID", how="left")
     # Drop subjects with no dysphagia status (unmatched by the left merge):
     # `NaN == False` is False, which would silently dump them into the non-
@@ -120,27 +124,27 @@ def summarise(counts, base, adults, dysph):
                 dysphagia_isi_cliffs=float(cliffs) if cliffs == cliffs else np.nan)
 
 
-def run(raw_dir, master_csv, outdir):
+def run(raw_dir, master_csv, outdir, ids=None):
     os.makedirs(f"{outdir}/tables", exist_ok=True)
     os.makedirs(f"{outdir}/figures", exist_ok=True)
-    sig = _load(raw_dir)
+    sig = _load(raw_dir, ids)
     master = pd.read_csv(master_csv)
-    adults = cohort.adults(master)
-    dysph = adults[["ID", "dysphagia"]].copy()
+    cohort_df = cohort.analysis_cohort(master)
+    dysph = cohort_df[["ID", "dysphagia"]].copy()
     dysph["dys"] = _yes(dysph["dysphagia"])
     base = counts_for(sig, dict(DEG_DEFAULTS), dict(PHASE_DEFAULTS))
 
-    rows = [dict(parameter="(default)", value="-", **summarise(base, base, adults, dysph))]
+    rows = [dict(parameter="(default)", value="-", **summarise(base, base, cohort_df, dysph))]
     for param, values in GRID.items():
         for v in values:
             deg_kw = dict(DEG_DEFAULTS); deg_kw[param] = v
             c = counts_for(sig, deg_kw, dict(PHASE_DEFAULTS))
-            rows.append(dict(parameter=param, value=v, **summarise(c, base, adults, dysph)))
+            rows.append(dict(parameter=param, value=v, **summarise(c, base, cohort_df, dysph)))
     for param, values in PHASE_GRID.items():
         for v in values:
             ph_kw = dict(PHASE_DEFAULTS); ph_kw[param] = v
             c = counts_for(sig, dict(DEG_DEFAULTS), ph_kw)
-            rows.append(dict(parameter=param, value=v, **summarise(c, base, adults, dysph)))
+            rows.append(dict(parameter=param, value=v, **summarise(c, base, cohort_df, dysph)))
     res = pd.DataFrame(rows)
     res.to_csv(f"{outdir}/tables/SENS_swallow_params.csv", index=False)
     _figure(res, f"{outdir}/figures/fig_sensitivity.png")
@@ -165,7 +169,7 @@ def _figure(res, path):
     ax[1].set_yticks(range(len(d))); ax[1].set_yticklabels(labels, fontsize=6)
     ax[1].axvline(1.0, color="grey", ls=":"); ax[1].set_xlim(0, 1.05)
     ax[1].set_xlabel("Spearman rank corr vs default"); ax[1].set_title("Per-subject count stability")
-    fig.tight_layout(); fig.savefig(path, dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(path, dpi=300); plt.close(fig)
 
 
 if __name__ == "__main__":

@@ -137,14 +137,19 @@ def _load_context(raw_dir, phases_dir, official_res=None):
             annots = [(a - first_ts).total_seconds() for a in ann]
         deg = np.asarray(ex["deg"], float)
         allowed = official.build_allowed_zones(ex["phases"], len(deg))
+        # sample indices are converted to seconds with the recording's EFFECTIVE
+        # sampling rate (from the 1-s timestamps; 95.7-105.4 Hz on the cohort):
+        # at the nominal 100 Hz the clock drift reaches several seconds by the
+        # end of a long recording, comparable with the matching tolerances.
+        fs = float(rec.fs) if (rec.fs and 50.0 < rec.fs < 200.0) else FS
         ctx.append(dict(
             rid=int(rid), mast=np.asarray(ex["mast"], float), deg=deg,
             phases=list(ex["phases"]), events=list(ex["events"]),
             mast_threshold=float(ex["mast_threshold"]), deg_start=int(ex["deg_start"]),
-            allowed=allowed, allowed_s=[(s / FS, e / FS) for s, e in allowed],
-            ev_s=np.array([s / FS for s, _e in ex["events"]], float),
+            allowed=allowed, allowed_s=[(s / fs, e / fs) for s, e in allowed],
+            ev_s=np.array([s / fs for s, _e in ex["events"]], float),
             annots=np.array(annots, float), has_ann=rid in ann_idx,
-            T_s=len(deg) / FS, first_ts=first_ts,
+            T_s=len(deg) / fs, first_ts=first_ts, fs=fs,
         ))
     ctx.sort(key=lambda c: c["rid"])
     # self-check: float matcher == Timestamp matcher on the first annotated recording
@@ -171,7 +176,7 @@ def in_scope_concordance(ctx, reaction_offset_s=REACTION_OFFSET_S, tols=(5.0, 10
         insc_c = np.array([_in_zones_s(t - reaction_offset_s, c["allowed_s"]) for t in a], bool)
         row = dict(ID=c["rid"], n_annotated=len(a), n_in_scope=int(insc.sum()),
                    n_in_scope_corr=int(insc_c.sum()), n_detected=len(c["ev_s"]),
-                   n_annot_before_deg_start=int((a < c["deg_start"] / FS).sum()))
+                   n_annot_before_deg_start=int((a < c["deg_start"] / c["fs"]).sum()))
         for tol in tols:
             k = f"tol{int(tol)}"
             row[f"n_matched_all_{k}"] = _match_float(a, c["ev_s"], tol)[0]
@@ -705,7 +710,7 @@ def make_figures(out_dir, traces=None):
     d.set_xticks([1, 2, 3]); d.set_xticklabels(["accepted", "rejected\nin window", "rejected\nout of window"])
     d.set_ylabel("masseter during candidate / preceding phase")
     d.set_title("(d) Masseter context of candidates")
-    fig.tight_layout(); fig.savefig(F / "fig_internal_validation.png", dpi=150); plt.close(fig)
+    fig.tight_layout(); fig.savefig(F / "fig_internal_validation.png", dpi=300); plt.close(fig)
 
     if traces:
         pf = pd.read_csv(T / "IV_pilot_files.csv").set_index("file")
@@ -723,7 +728,7 @@ def make_figures(out_dir, traces=None):
             axx.set_title(tag, fontsize=9, loc="left"); axx.set_ylabel("a.u.", fontsize=8)
         np.atleast_1d(axes)[0].legend(fontsize=7, loc="upper right")
         np.atleast_1d(axes)[-1].set_xlabel("time (s)")
-        fig.tight_layout(); fig.savefig(F / "fig_pilot_task_isolated.png", dpi=130); plt.close(fig)
+        fig.tight_layout(); fig.savefig(F / "fig_pilot_task_isolated.png", dpi=300); plt.close(fig)
 
 
 # ---------------------------------------------------------------- run

@@ -313,13 +313,18 @@ def analyze_file(file_path, file_id, sampling_rate=SAMPLING_RATE):
     return summary, extra
 
 
-def analyze_all(raw_dir, sampling_rate=SAMPLING_RATE):
+def analyze_all(raw_dir, sampling_rate=SAMPLING_RATE, ids=None):
+    """Run the official pipeline on every recording in raw_dir. `ids` (optional
+    set of integer IDs) restricts the run to the analysis cohort."""
     out = {}
+    ids = None if ids is None else {int(i) for i in ids}
     for fn in sorted(os.listdir(raw_dir)):
         if not fn.lower().endswith(".txt"):
             continue
         fid = parse_id(fn)
         if fid is None:
+            continue
+        if ids is not None and int(fid) not in ids:
             continue
         res = analyze_file(os.path.join(raw_dir, fn), fid, sampling_rate)
         if res is not None:

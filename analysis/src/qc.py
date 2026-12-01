@@ -87,7 +87,7 @@ def make_figures(df, recs, official_res, outdir):
     fig, ax = plt.subplots(1, 2, figsize=(10, 3.2))
     ax[0].hist(df.fs_hz, bins=20, color="steelblue"); ax[0].set_title("Sampling frequency [Hz]")
     ax[1].hist(df.duration_s, bins=20, color="indianred"); ax[1].set_title("Recording duration [s]")
-    fig.tight_layout(); fig.savefig(f"{outdir}/qc_fs_duration.png", dpi=120); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/qc_fs_duration.png", dpi=300); plt.close(fig)
 
     # example official-annotated trace
     rid = int(df.ID.iloc[0])
@@ -103,7 +103,7 @@ def make_figures(df, recs, official_res, outdir):
             ax.axvspan(s / fs, e / fs, color="red", alpha=.35)
         ax.set_title(f"ID {rid:03d} - official phases (green) & deglutitions (red)")
         ax.set_xlabel("time [s]"); ax.legend(fontsize=8, loc="upper right")
-        fig.tight_layout(); fig.savefig(f"{outdir}/qc_example_trace.png", dpi=120); plt.close(fig)
+        fig.tight_layout(); fig.savefig(f"{outdir}/qc_example_trace.png", dpi=300); plt.close(fig)
 
 
 def write_report(df, val, path):

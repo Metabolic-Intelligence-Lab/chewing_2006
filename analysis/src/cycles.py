@@ -21,58 +21,26 @@ from scipy.signal import welch
 import statsmodels.formula.api as smf
 
 import official
-import segmentation
+import chew_cycles
 from statutil import _z
 
 FS = official.SAMPLING_RATE
 
 
 def extract_cycles(raw_dir, official_res=None) -> pd.DataFrame:
+    """Peak-based chewing cycles (chew_cycles.py). The former run-based
+    extraction merged consecutive chews whenever the envelope stayed above
+    1 a.u. between them; see chew_cycles.legacy_comparison."""
     res = official_res or official.analyze_all(raw_dir)
-    rows = []
-    for rid, (summary, extra) in res.items():
-        mast = extra["mast"]; fs = extra["fs"]
-        g_order = 0
-        for ph_i, (ps, pe) in enumerate(extra["phases"]):
-            seg = mast[ps:pe]
-            # ICI is measured within a phase only: reset so the first cycle of
-            # each phase has no (spurious) interval back to the previous phase.
-            prev_global_start = None
-            c_in_phase = 0
-            phase_starts = []
-            # contiguous above-threshold runs = individual chews (shared gate)
-            for a, b, s in segmentation.segment_runs(seg):
-                pk_i = int(np.argmax(s))
-                dur = (b - a) / fs
-                g_start = (ps + a) / fs
-                ici = (g_start - prev_global_start) if prev_global_start is not None else np.nan
-                rows.append(dict(
-                    ID=int(rid), phase_idx=ph_i, cycle_in_phase=c_in_phase,
-                    global_order=g_order, t_start_s=g_start,
-                    duration_s=dur, peak=float(s.max()), mean_amp=float(s.mean()),
-                    area=float(np.trapezoid(s) / fs),
-                    rise_time_s=pk_i / fs, decay_time_s=(len(s) - 1 - pk_i) / fs,
-                    inter_cycle_interval_s=ici,
-                    inst_rate_hz=(1.0 / ici) if (ici and ici == ici and ici > 0) else np.nan,
-                ))
-                phase_starts.append(g_start)
-                c_in_phase += 1; g_order += 1
-                prev_global_start = g_start
-    df = pd.DataFrame(rows)
-    # normalised position within phase (0=first .. 1=last)
-    df["phase_n"] = df.groupby(["ID", "phase_idx"])["cycle_in_phase"].transform("max") + 1
-    df["pos_in_phase"] = df["cycle_in_phase"] / df["phase_n"].clip(lower=1)
-    df["meal_n"] = df.groupby("ID")["global_order"].transform("max") + 1
-    df["pos_in_meal"] = df["global_order"] / df["meal_n"].clip(lower=1)
-    return df
+    return chew_cycles.extract_cycles(res)
 
 
 # ---------- within-sequence dynamics ----------
-def within_sequence(cycles, adults_ids):
+def within_sequence(cycles, cohort_ids):
     """Mixed-effects: cycle feature ~ position-in-meal, random intercept per
     subject (+ phase). Slope sign reveals bolus reduction (amp/dur down) and
     slowing (rate down) across the sequence."""
-    d = cycles[cycles.ID.isin(adults_ids)].copy()
+    d = cycles[cycles.ID.isin(cohort_ids)].copy()
     rows = []
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -81,14 +49,36 @@ def within_sequence(cycles, adults_ids):
             if dd.ID.nunique() < 10 or len(dd) < 100:
                 continue
             dd["_y"] = _z(dd[out]); dd["pos"] = _z(dd["pos_in_meal"])
-            try:
-                m = smf.mixedlm("_y ~ pos", dd, groups=dd["ID"]).fit(method="lbfgs")
-                rows.append(dict(outcome=out, n_cycles=len(dd), n_subj=dd.ID.nunique(),
-                                 beta_per_sd=float(m.params["pos"]),
-                                 p=float(m.pvalues["pos"])))
-            except Exception:
+            # random intercept AND random slope per participant (the slope
+            # heterogeneity is part of the uncertainty of the mean slope); fall
+            # back to the intercept-only model if the slope model does not converge
+            m, slopes = None, True
+            for re_formula in ("~pos", None):
+                try:
+                    mm = smf.mixedlm("_y ~ pos", dd, groups=dd["ID"], re_formula=re_formula).fit(method="lbfgs")
+                    if bool(getattr(mm, "converged", True)) and np.isfinite(mm.bse["pos"]):
+                        m = mm; slopes = re_formula is not None
+                        break
+                except Exception:
+                    continue
+            if m is None:
                 continue
-    return pd.DataFrame(rows)
+            ci = m.conf_int().loc["pos"]
+            var_re = float(m.cov_re.iloc[0, 0]); var_res = float(m.scale)
+            var_slope = float(m.cov_re.iloc[1, 1]) if (slopes and m.cov_re.shape[0] > 1) else 0.0
+            rows.append(dict(outcome=out, n_cycles=len(dd), n_subj=dd.ID.nunique(),
+                             beta_per_sd=float(m.params["pos"]),
+                             ci_lo=float(ci.iloc[0]), ci_hi=float(ci.iloc[1]),
+                             p=float(m.pvalues["pos"]),
+                             var_subject=var_re, var_slope=var_slope, var_resid=var_res,
+                             icc=var_re / (var_re + var_res) if (var_re + var_res) > 0 else np.nan,
+                             random_slopes=bool(slopes),
+                             converged=bool(getattr(m, "converged", True))))
+    df = pd.DataFrame(rows)
+    if len(df):
+        from stats import add_fdr
+        df = add_fdr(df)          # Benjamini-Hochberg across the cycle outcomes
+    return df
 
 
 # ---------- rhythm & spectrum per subject ----------
@@ -141,7 +131,7 @@ def within_sequence_by_group(cycles, master_csv):
     difference in within-meal slope between group+ and group−. FDR within feature."""
     import cohort
     from stats import _yes, add_fdr
-    m = cohort.adults(pd.read_csv(master_csv))
+    m = cohort.analysis_cohort(pd.read_csv(master_csv))
     c = cycles[cycles.ID.isin(m.ID)].copy()
     c["pos"] = _z(c["pos_in_meal"])
     groups = {"occlusion": _yes(m.occlusion_problem), "dysphagia": _yes(m.dysphagia),
@@ -178,7 +168,7 @@ def _figure_group(cycles, master_csv, outdir, wsg=None):
     import matplotlib.pyplot as plt
     import seaborn as sns
     import cohort
-    m = cohort.adults(pd.read_csv(master_csv))
+    m = cohort.analysis_cohort(pd.read_csv(master_csv))
     if wsg is None:
         wsg = within_sequence_by_group(cycles, master_csv)
     fig, ax = plt.subplots(1, 2, figsize=(12.5, 4.6), gridspec_kw={"width_ratios": [1.25, 1]})
@@ -216,14 +206,14 @@ def _figure_group(cycles, master_csv, outdir, wsg=None):
     fig.suptitle("Within-meal cycle dynamics by clinical group — pain and reflux reshape the "
                  "trajectory; occlusion does not", fontsize=10)
     fig.tight_layout(rect=[0, 0, 1, 0.95])
-    fig.savefig(f"{outdir}/figures/fig_cycle_group.png", dpi=130); plt.close(fig)
+    fig.savefig(f"{outdir}/figures/fig_cycle_group.png", dpi=300); plt.close(fig)
 
 
-def _figure(cycles, rhythm, adults_ids, outdir):
+def _figure(cycles, rhythm, cohort_ids, outdir):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    d = cycles[cycles.ID.isin(adults_ids)].copy()
+    d = cycles[cycles.ID.isin(cohort_ids)].copy()
     fig, ax = plt.subplots(1, 3, figsize=(13, 4))
     # within-meal trajectory: binned mean duration & rate vs position
     d["bin"] = (d["pos_in_meal"] * 10).clip(0, 9).astype(int)
@@ -238,25 +228,26 @@ def _figure(cycles, rhythm, adults_ids, outdir):
     ax[1].set_title("Chewing fundamental frequency"); ax[1].set_xlabel("Hz")
     ax[2].hist(rhythm.ici_cv.dropna(), bins=20, color="seagreen", alpha=.8)
     ax[2].set_title("Cycle-to-cycle variability (ICI CV)"); ax[2].set_xlabel("CV")
-    fig.tight_layout(); fig.savefig(f"{outdir}/figures/fig_cycle_dynamics.png", dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/figures/fig_cycle_dynamics.png", dpi=300); plt.close(fig)
 
 
-def run(raw_dir, master_csv, outdir):
+def run(raw_dir, master_csv, outdir, official_res=None, cycles=None):
     import cohort
     os.makedirs(f"{outdir}/tables", exist_ok=True)
     os.makedirs(f"{outdir}/figures", exist_ok=True)
-    res = official.analyze_all(raw_dir)
-    cycles = extract_cycles(raw_dir, official_res=res)
+    res = official_res or official.analyze_all(raw_dir)
+    if cycles is None:
+        cycles = extract_cycles(raw_dir, official_res=res)
     cycles.to_csv(f"{outdir}/chew_cycles.csv", index=False)
     rhythm = rhythm_table(cycles, res)
     rhythm.to_csv(f"{outdir}/tables/CYC_rhythm.csv", index=False)
     master = pd.read_csv(master_csv)
-    adults_ids = cohort.adults(master).ID.tolist()
-    ws = within_sequence(cycles, adults_ids)
+    cohort_ids = cohort.analysis_cohort(master).ID.tolist()
+    ws = within_sequence(cycles, cohort_ids)
     ws.to_csv(f"{outdir}/tables/CYC_within_sequence.csv", index=False)
     wsg = within_sequence_by_group(cycles, master_csv)
     wsg.to_csv(f"{outdir}/tables/CYC_group_interaction.csv", index=False)
-    _figure(cycles, rhythm, adults_ids, outdir)
+    _figure(cycles, rhythm, cohort_ids, outdir)
     _figure_group(cycles, master_csv, outdir, wsg)
     return cycles, rhythm, ws
 

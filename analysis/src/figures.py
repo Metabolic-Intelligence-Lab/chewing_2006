@@ -41,7 +41,7 @@ def fig_example_trace(raw_dir, outdir, rid=11):
     ax.set_title(f"ID {rid:03d} - chewing phases (green) and gated deglutitions (red)")
     ax.set_xlabel("time [s]"); ax.set_ylabel("EMG envelope [a.u.]")
     ax.legend(loc="upper right", fontsize=8)
-    fig.tight_layout(); fig.savefig(f"{outdir}/fig_example_trace.png", dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/fig_example_trace.png", dpi=300); plt.close(fig)
 
 
 def fig_pipeline(raw_dir, outdir, rid=11):
@@ -108,14 +108,14 @@ def fig_pipeline(raw_dir, outdir, rid=11):
         ax1.text(0.04, y - 0.055, desc, fontsize=7.8, va="top", color="#333",
                  transform=ax1.transAxes)
         y -= 0.16
-    fig.savefig(f"{outdir}/fig_pipeline.png", dpi=130); plt.close(fig)
+    fig.savefig(f"{outdir}/fig_pipeline.png", dpi=300); plt.close(fig)
 
 
 def fig_chew_swallow_coupling(df, outdir):
     """Coordination axis: power coupling (chew vs swallow work rate, ρ≈0.37) and
     envelope synchrony (cross-correlation lag ≈0 s)."""
     from scipy.stats import spearmanr
-    d = df[df.is_adult & df.valid_swallow]
+    d = df[df.in_cohort & df.valid_swallow]
     fig, ax = plt.subplots(1, 2, figsize=(10, 4))
     m = d[["chew_work_rate", "swallow_work_rate"]].dropna()
     sns.regplot(x="chew_work_rate", y="swallow_work_rate", data=m, ax=ax[0],
@@ -131,7 +131,7 @@ def fig_chew_swallow_coupling(df, outdir):
     ax[1].set_title("(b) Envelope synchrony\nchew↔swallow cross-correlation lag (log count)")
     ax[1].set_xlabel("lag [s]  (>0: swallow follows chew)"); ax[1].set_ylabel("subjects (log)")
     ax[1].legend()
-    fig.tight_layout(); fig.savefig(f"{outdir}/fig_coupling.png", dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/fig_coupling.png", dpi=300); plt.close(fig)
 
 
 def fig_swallow_morphology(outdir):
@@ -158,7 +158,7 @@ def fig_swallow_morphology(outdir):
                 ax.hist(x, bins=20, color="darkorange", alpha=.8)
             ax.set_title(lab); ax.set_ylabel("events")
     fig.suptitle(f"Single-swallow morphology ({len(ev)} events, {ev.ID.nunique()} subjects)")
-    fig.tight_layout(); fig.savefig(f"{outdir}/fig_swallow_morphology.png", dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/fig_swallow_morphology.png", dpi=300); plt.close(fig)
 
 
 def fig_annotation_concordance(outdir):
@@ -193,7 +193,7 @@ def fig_annotation_concordance(outdir):
     ax[1].set_xlabel("detected − nearest annotation [s]  (<0: detector leads press)")
     ax[1].set_ylabel("recordings")
     ax[1].set_title("(b) Timing offset (operator latency)")
-    fig.tight_layout(); fig.savefig(f"{outdir}/fig_annotation_concordance.png", dpi=130); plt.close(fig)
+    fig.tight_layout(); fig.savefig(f"{outdir}/fig_annotation_concordance.png", dpi=300); plt.close(fig)
 
 
 def run(raw_dir, master_csv, outdir):

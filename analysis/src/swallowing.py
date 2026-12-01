@@ -27,21 +27,21 @@ SWALLOW_FEATURES = ["swallow_n", "swallow_rate_per_min", "swallow_work",
 
 
 def describe(df):
-    d = cohort.adults_valid_swallow(df)
+    d = cohort.analysis_cohort_valid_swallow(df)
     return d[SWALLOW_FEATURES].describe().T[["count", "mean", "50%", "std", "min", "max"]]
 
 
 def make_figures(df, outdir):
     os.makedirs(outdir, exist_ok=True)
-    d = cohort.adults_valid_swallow(df)
+    d = cohort.analysis_cohort_valid_swallow(df)
     fig, axes = plt.subplots(2, 3, figsize=(11, 6))
     for ax, c in zip(axes.ravel(), ["swallow_n", "swallow_rate_per_min",
                                     "inter_swallow_interval_s", "swallow_dur_mean",
                                     "swallow_work_rate", "chews_per_swallow"]):
         ax.hist(d[c].dropna(), bins=16, color="darkorange", alpha=.8)
         ax.set_title(c); ax.set_ylabel("subjects")
-    fig.suptitle("Swallowing descriptors (adults, valid-swallow)")
-    fig.tight_layout(); fig.savefig(f"{outdir}/fig_swallow_distributions.png", dpi=130); plt.close(fig)
+    fig.suptitle("Swallowing descriptors (cohort, valid-swallow)")
+    fig.tight_layout(); fig.savefig(f"{outdir}/fig_swallow_distributions.png", dpi=300); plt.close(fig)
 
 
 def run(master_csv, outdir):
@@ -57,5 +57,5 @@ if __name__ == "__main__":
     run(str(out / "master_dataset.csv"), str(out))
     df = pd.read_csv(out / "master_dataset.csv")
     pd.set_option("display.width", 200, "display.max_columns", 30)
-    print("=== Swallow descriptors (adults, valid-swallow) ===")
+    print("=== Swallow descriptors (cohort, valid-swallow) ===")
     print(describe(df).round(3).to_string())

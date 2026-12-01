@@ -1,6 +1,6 @@
 """Event-level (single-swallow) mixed-effects analysis.
 
-Uses the ~276 swallow events with a random intercept per subject (statsmodels
+Uses the ~217 (analysis cohort) swallow events with a random intercept per subject (statsmodels
 MixedLM), giving more power than per-subject aggregates and modelling within-meal
 variability. Adults only; clinical / body-composition predictors come from the
 master dataset. Continuous predictors and outcomes are z-scored so fixed-effect
@@ -22,10 +22,10 @@ OUTCOMES = ["peak_norm", "area_norm", "rfd_norm", "duration_s",
             "rise_decay_ratio", "n_subpeaks", "sign_changes_per_s"]
 
 
-def build_event_dataset(raw_dir, master_csv):
+def build_event_dataset(raw_dir, master_csv, official_res=None):
     master = pd.read_csv(master_csv)
-    master = cohort.adults(master)            # adults only
-    ev = morph.build_event_table(raw_dir)
+    master = cohort.analysis_cohort(master)
+    ev = morph.build_event_table(raw_dir, official_res=official_res)
     ev = ev[ev.ID.isin(master.ID)].copy()
     cov = master[["ID", "age", "sex", "muscle_pct", "handgrip_max", "bmi",
                   "dysphagia"]].copy()
@@ -102,23 +102,33 @@ def within_meal_dynamics(df):
             dd["_y"] = _z(dd[out]); dd["order_z"] = _z(dd["order"])
             try:
                 m = smf.mixedlm("_y ~ order_z", dd, groups=dd["ID"]).fit(method="lbfgs")
+                ci = m.conf_int().loc["order_z"]
+                var_re = float(m.cov_re.iloc[0, 0]); var_res = float(m.scale)
                 rows.append(dict(outcome=out, n_events=len(dd), n_subj=dd["ID"].nunique(),
                                  beta_per_sd=float(m.params["order_z"]),
-                                 p=float(m.pvalues["order_z"])))
+                                 ci_lo=float(ci.iloc[0]), ci_hi=float(ci.iloc[1]),
+                                 p=float(m.pvalues["order_z"]),
+                                 var_subject=var_re, var_resid=var_res,
+                                 icc=var_re / (var_re + var_res) if (var_re + var_res) > 0 else np.nan,
+                                 converged=bool(getattr(m, "converged", True))))
             except Exception:
                 continue
-    return pd.DataFrame(rows)
+    df = pd.DataFrame(rows)
+    if len(df):
+        from stats import add_fdr
+        df = add_fdr(df)          # Benjamini-Hochberg across the swallow outcomes
+    return df
 
 
-def run(raw_dir, master_csv, outdir):
+def run(raw_dir, master_csv, outdir, official_res=None):
     """Focused scope: only the within-meal swallow-morphology dynamics are
     produced. The clinical / body-composition event-level mixed models were
     removed together with the rest of the clinical battery; fit_mixed() remains
     defined for reuse."""
     import os
     os.makedirs(f"{outdir}/tables", exist_ok=True)
-    df = build_event_dataset(raw_dir, master_csv)
-    df.to_csv(f"{outdir}/swallow_events_adults.csv", index=False)
+    df = build_event_dataset(raw_dir, master_csv, official_res=official_res)
+    df.to_csv(f"{outdir}/swallow_events_cohort.csv", index=False)
     wm = within_meal_dynamics(df)
     wm.to_csv(f"{outdir}/tables/EV_within_meal.csv", index=False)
     return df, wm
@@ -130,6 +140,6 @@ if __name__ == "__main__":
     out = pathlib.Path(__file__).resolve().parents[1] / "outputs"
     df, wm = run(str(base / "dati_raw"), str(out / "master_dataset.csv"), str(out))
     pd.set_option("display.width", 200, "display.max_columns", 30)
-    print("event-level adults:", len(df), "events,", df.ID.nunique(), "subjects")
+    print("event-level cohort:", len(df), "events,", df.ID.nunique(), "subjects")
     print("\n=== Within-meal swallow-morphology dynamics (standardised beta per SD) ===")
     print(wm.round(3).to_string(index=False))

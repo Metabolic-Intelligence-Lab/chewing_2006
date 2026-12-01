@@ -110,8 +110,10 @@ def build_concordance(raw_dir: str, phases_dir: str, official_res=None):
         if rec.n_samples == 0 or len(rec.timestamps) == 0:
             continue
         first_ts = rec.timestamps.iloc[0]
-        # detected event onsets in absolute wall-clock (index / detection FS)
-        ev_times = [first_ts + pd.Timedelta(seconds=s / FS)
+        # detected event onsets in absolute wall-clock: index / EFFECTIVE sampling
+        # rate of the recording (nominal 100 Hz would drift by several seconds)
+        fs_eff = float(rec.fs) if (rec.fs and 50.0 < rec.fs < 200.0) else FS
+        ev_times = [first_ts + pd.Timedelta(seconds=s / fs_eff)
                     for (s, _e) in extra["events"]]
         _t0, annots = parse_annotations(ann_idx[rid])
         n_ann, n_det = len(annots), len(ev_times)
@@ -184,8 +186,8 @@ def summarise(sub: pd.DataFrame, out_dir: str) -> dict:
     return summ
 
 
-def run(raw_dir: str, phases_dir: str, out_dir: str) -> dict:
-    sub = build_concordance(raw_dir, phases_dir)
+def run(raw_dir: str, phases_dir: str, out_dir: str, official_res=None) -> dict:
+    sub = build_concordance(raw_dir, phases_dir, official_res)
     summ = summarise(sub, out_dir)
     print(f"      annotation concordance: {summ['n_with_annotations']} recordings "
           f"with marks; count rho={summ['count_spearman_rho']:.2f}; "

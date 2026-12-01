@@ -25,7 +25,7 @@ import statutil
 
 
 def _ompi_core(master_csv, cycles_csv):
-    m = cohort.adults(pd.read_csv(master_csv))
+    m = cohort.analysis_cohort(pd.read_csv(master_csv))
     chpk = pd.read_csv(cycles_csv).groupby("ID")["peak"].mean().rename("chew_peak")
     m = m.merge(chpk, on="ID", how="left")
     s = pd.to_numeric(m["chew_peak"], errors="coerce")

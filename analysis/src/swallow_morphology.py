@@ -8,7 +8,7 @@ a %MVC-like normalisation that removes per-subject/per-electrode gain so that
 intensity features become comparable across subjects.
 
 Outputs:
-  - event-level table (one row per swallow, ~276 rows) for mixed-models
+  - event-level table (one row per swallow, ~217 (adult cohort) rows) for mixed-models
   - per-subject aggregates (mean + CV of key morphology) to merge into master
 """
 from __future__ import annotations
