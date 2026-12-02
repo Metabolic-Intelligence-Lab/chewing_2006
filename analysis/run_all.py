@@ -49,6 +49,7 @@ import chew_cycles
 import cycles
 import phase_end
 import rhythm_gaps
+import swallow_rhythm
 import subgroups
 import crosstalk
 import confound_checks
@@ -113,6 +114,9 @@ def main():
     phase_end.run(RAW, PHASES, str(OUT), official_res=res)
     step("Rhythm gaps inside the bouts and the swallows signalled during chewing (masseter only; exploratory) ...")
     rhythm_gaps.run(RAW, PHASES, str(OUT), official_res=res, cycles=cyc)
+    step("Swallow-locked chewing rhythm: cycle profile, start of the pauses, both channels (cohort; "
+         "pre-registered for the session in analysis/PREREG_session_tests.md) ...")
+    swallow_rhythm.run(RAW, PHASES, str(OUT), official_res=res, cycles=cyc)
     step("Oral-health subgroups (bout ends, rhythm gaps) + sequence metrics by dental status ...")
     subgroups.run(RAW, PHASES, mc, str(OUT), official_res=res, cycles=cyc)
     step("Dashboard counts vs peak-based cycles, legacy count and marks ...")
