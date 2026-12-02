@@ -60,3 +60,17 @@ the estimate and the number of participants in each direction. No parameter is c
 
 With 12 participants and fewer eligible events than in the cohort, the session test has limited power, especially for
 H2, which needs participants with both kinds of pause.
+
+## Result of the registered test (run once, 2 December 2026, code unchanged from the registration commit)
+Seven of the 12 participants had signals inside a bout with at least 4 cycles of the same bout on each side (18 events);
+seven had both kinds of pause for H2 (27 pauses with a signal).
+
+| Hypothesis | Session: signals vs reference | Participants in the predicted direction | p (one-sided) | Holm (H1, H2) | Outcome |
+|---|---|---|---|---|---|
+| H1 interval containing the signal | 1.69 vs 0.98 | 5/7 | 0.039 | 0.078 | criterion met (p < 0.05); not after Holm adjustment |
+| H2 masseter closure | 0.17 vs 0.13 | 4/7 | 0.406 | 0.406 | not confirmed |
+| H3 first cycle after the signal (secondary) | 0.93 vs 1.03 | 6/7 weaker | 0.016 | - | confirmed |
+| A3 (descriptive) both channels within 1.5 s | masseter 0.18 vs 0.25; submental 0.17 vs 0.30 | 10/12 and 10/12 lower | - | - | descriptive |
+
+Tables: analysis/outputs/tables/SRS_*.csv; figure: analysis/outputs/figures/fig_srs_swallow_rhythm.png.
+

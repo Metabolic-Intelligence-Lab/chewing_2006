@@ -134,6 +134,8 @@ def main():
         replication.run(rep_raw, str(OUT))
     step("Confirmation session (November 2026): same event sets, parameters unchanged, logged interval ...")
     confirmation.run(CONFIRM, str(OUT))
+    step("Confirmation session: the pre-registered swallow-locked rhythm tests (analysis/PREREG_session_tests.md) ...")
+    swallow_rhythm.run_session(CONFIRM, str(OUT))
     step("Confound checks (zero-swallow selection bias) ...")
     confound_checks.run(mc, str(OUT / "chew_cycles.csv"), str(OUT))
     step("Figures ...")
