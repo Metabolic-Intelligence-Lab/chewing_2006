@@ -43,7 +43,7 @@ CENTER = WD_ALIGN_PARAGRAPH.CENTER
 def h(doc, text, level=1):
     p = doc.add_heading(_nd(text), level=level)
     for r in p.runs:
-        r.font.color.rgb = RGBColor(0x1F, 0x3A, 0x5F)
+        r.font.color.rgb = RGBColor(0x00, 0x00, 0x00)   # black headings (JOR manuscript, PI request 2 December 2026)
     return p
 
 
@@ -88,7 +88,7 @@ def fp(v):
 def add_table(doc, df, headers, fmt=None, bold_first=False):
     fmt = fmt or {}
     t = doc.add_table(rows=1, cols=len(headers))
-    t.style = "Light Grid Accent 1"; t.alignment = WD_TABLE_ALIGNMENT.CENTER
+    t.style = "Table Grid"; t.alignment = WD_TABLE_ALIGNMENT.CENTER      # plain black grid
     for j, hd in enumerate(headers):
         c = t.rows[0].cells[j]; c.text = _nd(hd)
         for p in c.paragraphs:

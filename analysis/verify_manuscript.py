@@ -1,4 +1,5 @@
-"""Manuscript <-> pipeline-table consistency gate (JOR revision h; JNER profile for the parked package).
+"""Manuscript <-> pipeline-table consistency gate (JOR revision i, profile jor_i, the default; revision h on its frozen
+copy, profile jor; JNER profile for the parked package).
 
 Extracts the quantitative claims stated in the generated main text and compares
 each against the value recomputed from the pipeline output tables. Prints a
@@ -620,12 +621,15 @@ CHECKS_JOR += [
     ("session PSE fisher p", r"in the confirmation session \(p[=<]" + NUM + r" and", 1, lambda: cst("fisher_p"), 0.0005),
     ("session PSE GEE p", r"in the confirmation session \(p[=<][\d.]+ and p[=<]" + NUM + r"\)", 1, lambda: cst("gee_p"), 0.0005),
     # discussion
-    ("discussion pauses recall %", r"accounted for (\d+)% and \d+% of the marks in the two samples", 1, lambda: rg("boutend_gaps", 3, "recall", 100), 0.5),
-    ("discussion session pauses recall %", r"accounted for \d+% and (\d+)% of the marks in the two samples", 1, lambda: csc("boutend_gaps", 3, "recall", 100), 0.5),
+    ("discussion pauses recall %", r"accounted for (\d+)% and \d+% of the signalled swallows in the two samples", 1, lambda: rg("boutend_gaps", 3, "recall", 100), 0.5),
+    ("discussion session pauses recall %", r"accounted for \d+% and (\d+)% of the signalled swallows in the two samples", 1, lambda: csc("boutend_gaps", 3, "recall", 100), 0.5),
     ("discussion pauses chance %", r"in the two samples, against (\d+)% and \d+% expected by chance", 1, lambda: rg("boutend_gaps", 3, "null_recall_mean", 100), 0.5),
     ("discussion session pauses chance %", r"in the two samples, against \d+% and (\d+)% expected by chance", 1, lambda: csc("boutend_gaps", 3, "null_recall_mean", 100), 0.5),
-    ("discussion marks in bout %", r"most signalled swallows \((\d+)%\) occurred", 1, lambda: pe("frac_marks_in_bout", 100), 0.5),
-    ("discussion rate dip %", r"chewing rate fell by (\d+)% around the marks", 1, lambda: 100 * (1 - rgs("dip_ratio")), 0.5),
+    ("discussion marks in bout %", r"(\d+)% of the signalled swallows occurred while chewing continued", 1, lambda: pe("frac_marks_in_bout", 100), 0.5),
+    ("discussion rate dip %", r"around which the chewing rate fell by (\d+)%", 1, lambda: 100 * (1 - rgs("dip_ratio")), 0.5),
+    ("discussion window offset median", r"followed the end of a bout by about a second \(median " + NUM + r" s\)", 1,
+     lambda: pe("window_mark_offset_median"), 0.05),
+    ("discussion cycles per swallow ICC", r"same participant \(intraclass correlation " + NUM + r"\)", 1, lambda: csr("icc1"), 0.005),
 ]
 
 
@@ -688,7 +692,360 @@ CHECKS_JNER = CHECKS_JNER_MOVED + [
 ]
 
 
+# ---------------------------------------------------------------- revision i: the rewrite ("Swallowing reorganises the
+# chewing rhythm"); profile jor_i, the default. Values are recomputed from the tables of swallow_rhythm.py (SR_* cohort,
+# SRS_* confirmation session), phase_end.py, confirmation.py and the cohort tables, and the parameters from the code.
+def _srm(name):
+    if str(BASE / "src") not in sys.path:
+        sys.path.insert(0, str(BASE / "src"))
+    import swallow_rhythm
+    return getattr(swallow_rhythm, name)
+
+
+def srm(name, i=None):
+    v = _srm(name)
+    return float(v if i is None else v[i])
+
+
+def sr(metric, col, sample="SR"):
+    return _cell(_csv(f"{sample}_summary.csv"), {"metric": metric}, col)
+
+
+def sr_dir(metric, below=False, sample="SR"):
+    """Participants with a lower (below=True) or higher value around the signals, counted from the per-participant
+    pairs (SR_pairs.csv / SRS_pairs.csv); exact ties are counted in neither direction."""
+    d = _csv(f"{sample}_pairs.csv")
+    if d is None:
+        return None
+    d = d[d.metric == metric]
+    diff = d.signal - d.reference
+    return float((diff < 0).sum() if below else (diff > 0).sum())
+
+
+def srs(metric, col):
+    return sr(metric, col, "SRS")
+
+
+def srs_dir(metric, below=False):
+    return sr_dir(metric, below, "SRS")
+
+
+def holm(which):
+    ps = sorted([("h1", srs("interval_+0_vs_other", "p_greater")), ("h2", srs("masseter_closure", "p_greater"))],
+                key=lambda x: x[1])
+    out = {ps[0][0]: min(1.0, 2 * ps[0][1])}
+    out[ps[1][0]] = min(1.0, max(out[ps[0][0]], ps[1][1]))
+    return out[which]
+
+
+def sr_recovery():
+    p = _csv("SR_profile.csv")
+    p = p[(p.measure == "cycle_peak") & (p.position > 0)].sort_values("position")
+    ok = p[(p.signals_median - p.other_median).abs() <= 0.05]
+    return float(ok.position.iloc[0]) if len(ok) else None
+
+
+def sr_extra_s():
+    return (sr("interval_+0_vs_other", "signals") - sr("interval_+0_vs_other", "reference")) / master("chew_freq_hz")
+
+
+def sr_weaker_pct():
+    return 100 * (1 - sr("cycle_peak_+1_vs_other", "signals") / sr("cycle_peak_+1_vs_other", "reference"))
+
+
+def sess_part(col, q=0.5):
+    r = _csv("CS_recordings.csv")
+    return float(r.groupby("participant")[col].median().quantile(q))
+
+
+def demo_sex(v):
+    return float((_csv("master_dataset.csv").sex == v).sum())
+
+
+def bs(k, col):
+    return _cell(_csv("BS_summary.csv"), {"comparison": k}, col)
+
+
+def bs_med(group, col):
+    d = _csv("BS_bursts.csv")
+    return None if d is None else float(d[d.group == group][col].median())
+
+
+def ds(row, col):
+    """SR_detector_sensitivity.csv: row 0 default detector, row 1 sensitive detector."""
+    d = _csv("SR_detector_sensitivity.csv")
+    return None if d is None else float(d.iloc[row][col])
+
+
+def npk(lo):
+    return _cell(_csv("SR_nextpeak_by_length.csv"), {"length_from": float(lo)}, "next_peak_median")
+
+
+def li(lo, hi, col):
+    return _cell(_csv("SR_long_intervals.csv"), {"length_from": float(lo), "length_to": float(hi)}, col)
+
+
+def csd(col):
+    return _first("CS_demographics.csv", col)
+
+
+def demo_age(fn):
+    return float(getattr(_csv("master_dataset.csv").age.dropna(), fn)())
+
+
+_COH = lambda: float(len(_csv("master_dataset.csv")))
+REUSE_I = {"recorded n", "cohort n", "minors", "no-metadata", "duration min", "duration max", "duration median", "fs min",
+           "fs max", "session volunteers", "session recorded twice", "session recordings (methods)",
+           "occlusion n", "right chewers n", "welch peak", "cycle vs welch rho", "cycle sens min", "merging ratio (reworded)",
+           "marks total", "marks per min", "cycles per signalled swallow", "cycles per signalled swallow Q1",
+           "cycles per signalled swallow Q3", "repeat ICC cycles per bout", "repeat ICC bout duration",
+           "cycles per swallow by dental status, min p", "cycles per swallow, dentures", "cycles per swallow, no dentures",
+           "dentures cycles per bout", "coherence at peak (reworded)", "time-domain lag ms (reworded)", "lag within 50 ms %"}
+_A3 = r"; lower in (\d+) of \d+ participants for each channel; Supporting Information S5"
+_A3S = r"\(descriptive; lower in (\d+) of \d+ participants for each channel\)"
+_GATE = r"on which the detector is gated \("
+CHECKS_JOR_I = [
+    # abstract
+    ("i abstract cohort n", r"cross-sectional study, (\d+) adults wore", 1, _COH, 0),
+    ("i abstract session n", r"confirmation session of (\d+) volunteers", 1, lambda: cs("n_participants"), 0),
+    ("i abstract in bout %", r"Of the signals, (\d+)% fell during chewing", 1, lambda: pe("frac_marks_in_bout", 100), 0.5),
+    ("i abstract window %", r"fell during chewing and (\d+)% near the end of a bout", 1, lambda: pe("frac_marks_in_window", 100), 0.5),
+    ("i abstract iv0", r"the interval containing a signal lasted " + NUM + r" times the median interval", 1, lambda: sr("interval_+0_vs_other", "signals"), 0.005),
+    ("i abstract iv0 ref", r"\(other intervals " + NUM + r";", 1, lambda: sr("interval_+0_vs_other", "reference"), 0.005),
+    ("i abstract iv0 dir", r"other intervals [\d.]+; longer in (\d+) of \d+ participants", 1, lambda: sr_dir("interval_+0_vs_other"), 0),
+    ("i abstract iv0 n", r"other intervals [\d.]+; longer in \d+ of (\d+) participants", 1, lambda: sr("interval_+0_vs_other", "n_participants"), 0),
+    ("i abstract pkp1", r"The next cycle was weaker \(" + NUM + r" against", 1, lambda: sr("cycle_peak_+1_vs_other", "signals"), 0.005),
+    ("i abstract pkp1 ref", r"The next cycle was weaker \([\d.]+ against " + NUM + r" of the median peak\)", 1, lambda: sr("cycle_peak_+1_vs_other", "reference"), 0.005),
+    ("i abstract H3 dir", r"H3 was confirmed \((\d+) of \d+, p", 1, lambda: srs_dir("cycle_peak_+1_vs_other", True), 0),
+    ("i abstract H3 n", r"H3 was confirmed \(\d+ of (\d+), p", 1, lambda: srs("cycle_peak_+1_vs_other", "n_participants"), 0),
+    ("i abstract H3 p", r"H3 was confirmed \(\d+ of \d+, p[=<]" + NUM, 1, lambda: srs("cycle_peak_+1_vs_other", "p_less"), 0.0005),
+    ("i abstract H1 dir", r"met the pre-specified criterion \((\d+) of \d+ participants, p", 1, lambda: srs_dir("interval_+0_vs_other"), 0),
+    ("i abstract H1 n", r"met the pre-specified criterion \(\d+ of (\d+) participants, p", 1, lambda: srs("interval_+0_vs_other", "n_participants"), 0),
+    ("i abstract H1 p", r"met the pre-specified criterion \(\d+ of \d+ participants, p[=<]" + NUM, 1, lambda: srs("interval_+0_vs_other", "p_greater"), 0.0005),
+    ("i abstract cycles per swallow", r"The chewing cycles per signalled swallow \(median " + NUM + r"\)", 1, lambda: cyc_per_mark(.5), 0.05),
+    ("i abstract ICC", r"recorded twice in one sitting \(intraclass correlation " + NUM + r"\)", 1, lambda: csr("icc1"), 0.005),
+    ("i abstract repeat participants", r"almost identical in the (\w+) participants recorded twice in one sitting", 1, lambda: csr("n_participants"), 0),
+    ("i abstract low detector", r"participants; " + NUM + r" with a more sensitive detector\)", 1, lambda: ds(1, "interval0_signal"), 0.005),
+    # methods: parameters of the frozen code
+    ("i K", r"at least (\w+) chewing cycles of the same bout on either side of the inter-cycle interval", 1, lambda: srm("K"), 0),
+    ("i profile intervals", r"The (\w+) intervals centred on that interval", 1, lambda: 2 * srm("K") + 1, 0),
+    ("i profile peaks", r"and the (\w+) surrounding cycle peaks", 1, lambda: 2 * srm("K") + 2, 0),
+    ("i pause min", r"pauses inside the bouts, defined as intervals of " + NUM + r"-", 1, lambda: srm("PAUSE_MIN"), 0),
+    ("i pause max", r"pauses inside the bouts, defined as intervals of [\d.]+-" + NUM + r" times the median", 1, lambda: srm("PAUSE_MAX"), 0),
+    ("i closure lo", r"averaged " + NUM + r"-[\d.]+ s after it \(closure\)", 1, lambda: srm("CLOSURE", 0), 0.001),
+    ("i closure hi", r"averaged [\d.]+-" + NUM + r" s after it \(closure\)", 1, lambda: srm("CLOSURE", 1), 0.001),
+    ("i silence lo", r"\(closure\) and " + NUM + r"-[\d.]+ s after", 1, lambda: srm("SILENCE", 0), 0.001),
+    ("i silence hi", r"\(closure\) and [\d.]+-" + NUM + r" s after", 1, lambda: srm("SILENCE", 1), 0.001),
+    ("i mark pre", r"pauses with a signal \(from " + NUM + r" s before the pause", 1, lambda: srm("MARK_PRE"), 0.001),
+    ("i mark post", r"s before the pause to " + NUM + r" s after it\)", 1, lambda: srm("MARK_POST"), 0.001),
+    ("i far", r"and pauses without one within " + NUM + r" s", 1, lambda: srm("FAR_S"), 0.001),
+    ("i ML core", r"averaged both envelopes within " + NUM + r" s of the signals", 1, lambda: srm("ML_CORE"), 0.001),
+    ("i H2 closure window (methods)", r"masseter envelope " + NUM + r"-[\d.]+ s after the last chewing peak is higher", 1, lambda: srm("CLOSURE", 0), 0.001),
+    # 3.1
+    ("i cohort n (results)", r"The cohort comprised (\d+) adults", 1, _COH, 0),
+    ("i dentures n", r"Of these, (\d+) wore dentures", 1, lambda: _yes_count("dental_prosthesis"), 0),
+    ("i women", r"The cohort comprised \d+ adults \((\d+) women, \d+ men;", 1, lambda: demo_sex("Donna"), 0),
+    ("i men", r"The cohort comprised \d+ adults \(\d+ women, (\d+) men;", 1, lambda: demo_sex("Uomo"), 0),
+    ("i age median", r"\d+ men; median age (\d+) years, range \d+-\d+\)\. Of these", 1, lambda: demo_age("median"), 0.5),
+    ("i age min", r"median age \d+ years, range (\d+)-\d+\)\. Of these", 1, lambda: demo_age("min"), 0),
+    ("i age max", r"median age \d+ years, range \d+-(\d+)\)\. Of these", 1, lambda: demo_age("max"), 0),
+    ("i session women", r"adult volunteers \((\d+) women, \d+ men; median age", 1, lambda: csd("n_women"), 0),
+    ("i session men", r"adult volunteers \(\d+ women, (\d+) men; median age", 1, lambda: csd("n_men"), 0),
+    ("i session age median", r"men; median age " + NUM + r" years, range \d+-\d+\) were recorded", 1, lambda: csd("age_median"), 0.05),
+    ("i session age min", r"years, range (\d+)-\d+\) were recorded", 1, lambda: csd("age_min"), 0),
+    ("i session age max", r"years, range \d+-(\d+)\) were recorded", 1, lambda: csd("age_max"), 0),
+    ("i bouts median", r"Each recording held (\d+) \[", 1, lambda: master("bout_n"), 0.5),
+    ("i bout duration median", r"masticatory bouts of (\d+) \[", 1, lambda: master("bout_dur_s"), 0.5),
+    ("i cycles per bout", r"s with (\d+) \[\d+-\d+\] chewing cycles, ", 1, lambda: master("cycles_per_bout"), 0.5),
+    ("i cycles total", r"chewing cycles, (\d+) \[\d+-\d+\] cycles in all", 1, lambda: master("chew_n"), 0.5),
+    ("i chew freq", r"cycles in all at " + NUM + r" \[", 1, lambda: master("chew_freq_hz"), 0.005),
+    ("i chew freq Q1", r"cycles in all at [\d.]+ \[" + NUM, 1, lambda: master_q("chew_freq_hz", .25), 0.005),
+    ("i chew freq Q3", r"cycles in all at [\d.]+ \[[\d.]+-" + NUM, 1, lambda: master_q("chew_freq_hz", .75), 0.005),
+    # 3.2
+    ("i in bout %", r"Two thirds of the signals \((\d+)%\)", 1, lambda: pe("frac_marks_in_bout", 100), 0.5),
+    ("i window %", r"Another (\d+)% fell in the window from 1 s before to 8 s after the end of a bout", 1, lambda: pe("frac_marks_in_window", 100), 0.5),
+    ("i window time %", r"These windows covered (\d+)% of the recording time", 1, lambda: pe("frac_time_in_windows", 100), 0.5),
+    ("i elsewhere %", r"and (\d+)% fell elsewhere", 1, lambda: pe("frac_marks_elsewhere", 100), 0.5),
+    ("i offset median", r"The signals near a bout end followed it by " + NUM + r" s \(median", 1, lambda: pe("window_mark_offset_median"), 0.05),
+    ("i offset Q1", r"\(median; IQR " + NUM + r" to [\d.]+ s;", 1, lambda: pe("window_mark_offset_q1"), 0.05),
+    ("i offset Q3", r"\(median; IQR [\d.]+ to " + NUM + r" s;", 1, lambda: pe("window_mark_offset_q3"), 0.05),
+    ("i at or before end %", r"s; (\d+)% at or before it\)", 1, lambda: pe("frac_window_marks_at_or_before_end", 100), 0.5),
+    ("i boutend prec", r"Of the bout ends, (\d+)% had a signal within 3 s before or after them", 1, lambda: pc("boutend", 3, "precision", 100), 0.5),
+    ("i boutend chance", r"within 3 s before or after them, against (\d+)% expected by chance", 1, lambda: pc("boutend", 3, "null_precision_mean", 100), 0.5),
+    ("i boutend enr", r"expected by chance \(×" + NUM + r", p", 1, lambda: pc("boutend", 3, "enrichment"), 0.005),
+    ("i boutend p", r"expected by chance \(×[\d.]+, p[=<]" + NUM, 1, lambda: pc("boutend", 3, "p_value"), 0.0005),
+    ("i subgroup enr min", r"including denture wearers \(×" + NUM + r"-", 1, lambda: sub("boutend", "min"), 0.005),
+    ("i subgroup enr max", r"including denture wearers \(×[\d.]+-" + NUM, 1, lambda: sub("boutend", "max"), 0.005),
+    ("i subgroup p max", r"all p≤" + NUM + r"; Supporting Information S6, S8", 1, lambda: sub("boutend", "max", "p_value"), 0.0005),
+    # 3.3 the cycles around a swallow (cohort)
+    ("i A1 participants", r"In (\d+) participants, \d+ signals fell inside a bout", 1, lambda: sr("interval_+0_vs_other", "n_participants"), 0),
+    ("i A1 signals", r"In \d+ participants, (\d+) signals fell inside a bout", 1, lambda: sr("interval_+0_vs_other", "n_events"), 0),
+    ("i A1 K (results)", r"signals fell inside a bout with at least (\w+) cycles of the same bout", 1, lambda: srm("K"), 0),
+    ("i iv0", r"The interval that contained the signal lasted " + NUM + r" times", 1, lambda: sr("interval_+0_vs_other", "signals"), 0.005),
+    ("i iv0 ref", r"The other intervals of the recording lasted " + NUM + r" times the median", 1, lambda: sr("interval_+0_vs_other", "reference"), 0.005),
+    ("i iv0 dir", r"The containing interval was longer in (\d+) of the \d+ participants", 1, lambda: sr_dir("interval_+0_vs_other"), 0),
+    ("i iv0 n", r"The containing interval was longer in \d+ of the (\d+) participants", 1, lambda: sr("interval_+0_vs_other", "n_participants"), 0),
+    ("i iv0 p", r"of the \d+ participants \(p[=<]" + NUM + r"; Figure 2c", 1, lambda: sr("interval_+0_vs_other", "p"), 0.0005),
+    ("i iv0 vs random time", r"was still longer \(" + NUM + r" against", 1, lambda: sr("interval_+0_vs_random_time", "signals"), 0.005),
+    ("i random time ref", r"was still longer \([\d.]+ against " + NUM + r";", 1, lambda: sr("interval_+0_vs_random_time", "reference"), 0.005),
+    ("i random time dir", r"was still longer \([\d.]+ against [\d.]+; longer in (\d+) participants\)", 1, lambda: sr_dir("interval_+0_vs_random_time"), 0),
+    ("i low detector iv0", r"the containing interval lasted " + NUM + r" times the median, against [\d.]+, and was longer in \d+ of \d+ participants \(Supporting", 1, lambda: ds(1, "interval0_signal"), 0.005),
+    ("i low detector ref", r"the containing interval lasted [\d.]+ times the median, against " + NUM + r", and was longer in \d+ of \d+ participants \(Supporting", 1, lambda: ds(1, "interval0_other"), 0.005),
+    ("i low detector dir", r"and was longer in (\d+) of \d+ participants \(Supporting Information S5\)\. Part", 1, lambda: ds(1, "n_longer"), 0),
+    ("i low detector n", r"and was longer in \d+ of (\d+) participants \(Supporting Information S5\)\. Part", 1, lambda: ds(1, "n_participants"), 0),
+    ("i ivm1", r"The interval before the signal lasted " + NUM + r" times the median", 1, lambda: sr("interval_-1_vs_other", "signals"), 0.005),
+    ("i ivm1 dir", r"The interval before the signal lasted [\d.]+ times the median \(longer in (\d+) participants\)", 1, lambda: sr_dir("interval_-1_vs_other"), 0),
+    ("i ivp1", r"and the interval after it lasted " + NUM + r" times the median \(", 1, lambda: sr("interval_+1_vs_other", "signals"), 0.005),
+    ("i ivp1 dir", r"and the interval after it lasted [\d.]+ times the median \((\d+) participants\)", 1, lambda: sr_dir("interval_+1_vs_other"), 0),
+    ("i pkm2", r"The last two cycles before the signal reached " + NUM + r" and", 1, lambda: sr("cycle_peak_-2_vs_other", "signals"), 0.005),
+    ("i pkm1", r"The last two cycles before the signal reached [\d.]+ and " + NUM + r" of the median", 1, lambda: sr("cycle_peak_-1_vs_other", "signals"), 0.005),
+    ("i pkm ref", r"of the median cycle peak, against " + NUM + r" for the other cycles", 1, lambda: sr("cycle_peak_-1_vs_other", "reference"), 0.005),
+    ("i pkm2 ref", r"of the median cycle peak, against " + NUM + r" for the other cycles", 1, lambda: sr("cycle_peak_-2_vs_other", "reference"), 0.005),
+    ("i pkp1", r"The first cycle after the signal reached " + NUM + r", against", 1, lambda: sr("cycle_peak_+1_vs_other", "signals"), 0.005),
+    ("i pkp1 ref", r"The first cycle after the signal reached [\d.]+, against " + NUM + r", and was weaker", 1, lambda: sr("cycle_peak_+1_vs_other", "reference"), 0.005),
+    ("i pkp1 dir", r"reached [\d.]+, against [\d.]+, and was weaker in (\d+) of \d+ participants \(p", 1, lambda: sr_dir("cycle_peak_+1_vs_other", True), 0),
+    ("i pkp1 n", r"reached [\d.]+, against [\d.]+, and was weaker in \d+ of (\d+) participants \(p", 1, lambda: sr("cycle_peak_+1_vs_other", "n_participants"), 0),
+    ("i pkp1 p", r"weaker in \d+ of \d+ participants \(p[=<]" + NUM + r"\)\. Strength", 1, lambda: sr("cycle_peak_+1_vs_other", "p"), 0.0005),
+    ("i recovery cycle", r"Strength recovered by the (\w+) cycle", 1, sr_recovery, 0),
+    ("i next peak 0.8-1.2", r"Its peak was " + NUM + r" of the median after intervals of 0\.8-1\.2", 1, lambda: npk(0.8), 0.005),
+    ("i next peak 2-3", r"after intervals of 0\.8-1\.2 times the median, " + NUM + r" after intervals of 2-3 times", 1, lambda: npk(2.0), 0.005),
+    ("i next peak 3-5", r"after intervals of 2-3 times and " + NUM + r" after intervals of 3-5 times", 1, lambda: npk(3.0), 0.005),
+    ("i long with signal", r"not clearly weaker than after one without a signal \(" + NUM + r" against", 1, lambda: li(2.0, 5.0, "next_peak_signal"), 0.005),
+    ("i long without", r"not clearly weaker than after one without a signal \([\d.]+ against " + NUM + r";", 1, lambda: li(2.0, 5.0, "next_peak_no_signal"), 0.005),
+    ("i long n", r"without a signal \([\d.]+ against [\d.]+; (\d+) participants, p", 1, lambda: li(2.0, 5.0, "n_participants"), 0),
+    ("i long p", r"without a signal \([\d.]+ against [\d.]+; \d+ participants, p[=<]" + NUM, 1, lambda: li(2.0, 5.0, "p"), 0.0005),
+    ("i long length signal", r"the intervals with a signal were longer \(" + NUM + r" against", 1, lambda: li(2.0, 5.0, "length_signal"), 0.005),
+    ("i long length without", r"the intervals with a signal were longer \([\d.]+ against " + NUM + r" times the median\)", 1, lambda: li(2.0, 5.0, "length_no_signal"), 0.005),
+    ("i matched length signal", r"where the lengths were closer \(" + NUM + r" against", 1, lambda: li(2.0, 3.5, "length_signal"), 0.005),
+    ("i matched length without", r"where the lengths were closer \([\d.]+ against " + NUM + r"\)", 1, lambda: li(2.0, 3.5, "length_no_signal"), 0.005),
+    ("i matched with signal", r"the cycle after a signal was weaker \(" + NUM + r" against", 1, lambda: li(2.0, 3.5, "next_peak_signal"), 0.005),
+    ("i matched without", r"the cycle after a signal was weaker \([\d.]+ against " + NUM + r";", 1, lambda: li(2.0, 3.5, "next_peak_no_signal"), 0.005),
+    ("i matched dir", r"the cycle after a signal was weaker \([\d.]+ against [\d.]+; (\d+) of \d+ participants", 1, lambda: li(2.0, 3.5, "n_weaker_with_signal"), 0),
+    ("i matched n", r"the cycle after a signal was weaker \([\d.]+ against [\d.]+; \d+ of (\d+) participants", 1, lambda: li(2.0, 3.5, "n_participants"), 0),
+    ("i matched p", r"the cycle after a signal was weaker \([\d.]+ against [\d.]+; \d+ of \d+ participants, p[=<]" + NUM, 1, lambda: li(2.0, 3.5, "p"), 0.0005),
+    ("i closure window (results)", r"the masseter envelope " + NUM + r"-[\d.]+ s after the last chewing peak was higher", 1, lambda: srm("CLOSURE", 0), 0.001),
+    ("i close", r"when the pause contained a signal \(" + NUM + r" against", 1, lambda: sr("masseter_closure", "signals"), 0.005),
+    ("i close ref", r"when the pause contained a signal \([\d.]+ against " + NUM + r" of the bout", 1, lambda: sr("masseter_closure", "reference"), 0.005),
+    ("i close dir", r"95th percentile; (\d+) of the \d+ participants with both kinds of pause", 1, lambda: sr_dir("masseter_closure"), 0),
+    ("i close n", r"95th percentile; \d+ of the (\d+) participants with both kinds of pause", 1, lambda: sr("masseter_closure", "n_participants"), 0),
+    ("i close p", r"both kinds of pause, p[=<]" + NUM + r"; Figure 2e", 1, lambda: sr("masseter_closure", "p"), 0.0005),
+    ("i dclose", r"The submental envelope showed the same difference \(" + NUM, 1, lambda: sr("submental_closure", "signals"), 0.005),
+    ("i dclose ref", r"The submental envelope showed the same difference \([\d.]+ against " + NUM + r"\)", 1, lambda: sr("submental_closure", "reference"), 0.005),
+    ("i ML core (results)", r"Within " + NUM + r" s of a signal, both envelopes were lower than at random times of the meal", 1, lambda: srm("ML_CORE"), 0.001),
+    ("i A3 masseter", r"\(masseter " + NUM + r" against [\d.]+, submental", 1, lambda: sr("masseter_within_1.5s", "signals"), 0.005),
+    ("i A3 masseter ref", r"\(masseter [\d.]+ against " + NUM + r", submental", 1, lambda: sr("masseter_within_1.5s", "reference"), 0.005),
+    ("i A3 submental", r", submental " + NUM + r" against [\d.]+; lower in", 1, lambda: sr("submental_within_1.5s", "signals"), 0.005),
+    ("i A3 submental ref", r", submental [\d.]+ against " + NUM + r"; lower in", 1, lambda: sr("submental_within_1.5s", "reference"), 0.005),
+    ("i A3 dir masseter", _A3, 1, lambda: sr_dir("masseter_within_1.5s", True), 0),
+    ("i A3 dir submental", _A3, 1, lambda: sr_dir("submental_within_1.5s", True), 0),
+    ("i A3 n", r"; lower in \d+ of (\d+) participants for each channel; Supporting Information S5", 1, lambda: sr("masseter_within_1.5s", "n_participants"), 0),
+    ("i gaps prec", r"more often than chance \((\d+)% against \d+%; Supporting Information S7\)", 1, lambda: rg("gaps", 3, "precision", 100), 0.5),
+    ("i gaps chance", r"more often than chance \(\d+% against (\d+)%; Supporting Information S7\)", 1, lambda: rg("gaps", 3, "null_precision_mean", 100), 0.5),
+    # 3.4 the confirmation session (pre-specified tests H1-H3)
+    ("i session participants", r"In the confirmation session \((\d+) participants, \d+ recordings, \d+ signalled swallows", 1, lambda: cs("n_participants"), 0),
+    ("i session recordings", r"In the confirmation session \(\d+ participants, (\d+) recordings", 1, lambda: cs("n_recordings"), 0),
+    ("i session signals", r"\d+ recordings, (\d+) signalled swallows; Figure 3", 1, lambda: cs("n_marks"), 0),
+    ("i session in bout %", r"Table 2\), (\d+)% of the signals fell during chewing", 1, lambda: cs("frac_marks_in_bout", 100), 0.5),
+    ("i session window %", r"fell during chewing and (\d+)% near a bout end", 1, lambda: cs("frac_marks_in_window", 100), 0.5),
+    ("i session offset", r"near a bout end, " + NUM + r" s after it \(median\)", 1, lambda: cs("window_mark_offset_median"), 0.05),
+    ("i session offset vs cohort", r"later than in the cohort \(" + NUM + r" s\)", 1, lambda: pe("window_mark_offset_median"), 0.05),
+    ("i H1 participants", r"later than in the cohort \([\d.]+ s\)\. (\w+) participants had signals inside a bout", 1, lambda: srs("interval_+0_vs_other", "n_participants"), 0),
+    ("i H1 signals", r"on either side \((\d+) signals\)", 1, lambda: srs("interval_+0_vs_other", "n_events"), 0),
+    ("i H2 participants", r"(\w+) participants had pauses both with and without a signal", 1, lambda: srs("masseter_closure", "n_participants"), 0),
+    ("i H2 pauses", r"with and without a signal \((\d+) pauses with a signal\)", 1, lambda: srs("masseter_closure", "n_events"), 0),
+    ("i H1 iv0", r"The interval containing the signal lasted " + NUM + r" times the median, against", 1, lambda: srs("interval_+0_vs_other", "signals"), 0.005),
+    ("i H1 ref", r"times the median, against " + NUM + r", and was longer in", 1, lambda: srs("interval_+0_vs_other", "reference"), 0.005),
+    ("i H1 dir", r"and was longer in (\d+) of \d+ participants \(one-sided", 1, lambda: srs_dir("interval_+0_vs_other"), 0),
+    ("i H1 n", r"and was longer in \d+ of (\d+) participants \(one-sided", 1, lambda: srs("interval_+0_vs_other", "n_participants"), 0),
+    ("i H1 p", r"participants \(one-sided p[=<]" + NUM + r"; Holm", 1, lambda: srs("interval_+0_vs_other", "p_greater"), 0.0005),
+    ("i H1 Holm", r"; Holm p[=<]" + NUM + r"; Figure 3a", 1, lambda: holm("h1"), 0.0005),
+    ("i session ivp3", r"The third interval after the signal was also long \(" + NUM + r" against", 1, lambda: srs("interval_+3_vs_other", "signals"), 0.005),
+    ("i session ivp3 ref", r"was also long \([\d.]+ against " + NUM + r", longer in", 1, lambda: srs("interval_+3_vs_other", "reference"), 0.005),
+    ("i session ivp3 dir", r"was also long \([\d.]+ against [\d.]+, longer in (\d+) of \d+ participants", 1, lambda: srs_dir("interval_+3_vs_other"), 0),
+    ("i session ivp3 n", r"was also long \([\d.]+ against [\d.]+, longer in \d+ of (\d+) participants", 1, lambda: srs("interval_+3_vs_other", "n_participants"), 0),
+    ("i H2 close", r"after the last chewing peak was " + NUM + r" at the start of pauses with a signal", 1, lambda: srs("masseter_closure", "signals"), 0.005),
+    ("i H2 ref", r"pauses with a signal and " + NUM + r" at the start of pauses without one", 1, lambda: srs("masseter_closure", "reference"), 0.005),
+    ("i H2 dir", r"pauses without one, higher in (\d+) of \d+ participants \(p", 1, lambda: srs_dir("masseter_closure"), 0),
+    ("i H2 n", r"pauses without one, higher in \d+ of (\d+) participants \(p", 1, lambda: srs("masseter_closure", "n_participants"), 0),
+    ("i H2 p", r"pauses without one, higher in \d+ of \d+ participants \(p[=<]" + NUM + r"; Figure 3b", 1, lambda: srs("masseter_closure", "p_greater"), 0.0005),
+    ("i H3 pkp1", r"after the signal reached " + NUM + r" of the median cycle peak, against", 1, lambda: srs("cycle_peak_+1_vs_other", "signals"), 0.005),
+    ("i H3 ref", r"of the median cycle peak, against " + NUM + r", and was weaker in", 1, lambda: srs("cycle_peak_+1_vs_other", "reference"), 0.005),
+    ("i H3 dir", r"of the median cycle peak, against [\d.]+, and was weaker in (\d+) of \d+ participants", 1, lambda: srs_dir("cycle_peak_+1_vs_other", True), 0),
+    ("i H3 n", r"of the median cycle peak, against [\d.]+, and was weaker in \d+ of (\d+) participants", 1, lambda: srs("cycle_peak_+1_vs_other", "n_participants"), 0),
+    ("i H3 p", r"weaker in \d+ of \d+ participants \(p[=<]" + NUM + r"; Figure 3c", 1, lambda: srs("cycle_peak_+1_vs_other", "p_less"), 0.0005),
+    ("i session boutend prec", r"parameters of the cohort, (\d+)% of the bout ends had a signal within 3 s", 1, lambda: csc("boutend", 3, "precision", 100), 0.5),
+    ("i session boutend chance", r"of the bout ends had a signal within 3 s, against (\d+)% by chance", 1, lambda: csc("boutend", 3, "null_precision_mean", 100), 0.5),
+    ("i session boutend enr", r"by chance \(×" + NUM + r"; 95% CI", 1, lambda: csc("boutend", 3, "enrichment"), 0.005),
+    ("i session boutend CI lo", r"by chance \(×[\d.]+; 95% CI " + NUM + r"-", 1, lambda: csb("boutend", "enrichment_lo"), 0.005),
+    ("i session boutend CI hi", r"by chance \(×[\d.]+; 95% CI [\d.]+-" + NUM + r"\), and each of the", 1, lambda: csb("boutend", "enrichment_hi"), 0.005),
+    ("i session above chance", r"and each of the (\d+) participants was above chance", 1, lambda: cs("n_boutend_above_chance"), 0),
+    ("i session bout-end participants", r"and each of the (\d+) participants was above chance", 1, lambda: cs("n_boutend_participants"), 0),
+    ("i session ML core", r"Within " + NUM + r" s of a signal, both envelopes were again lower", 1, lambda: srm("ML_CORE"), 0.001),
+    ("i session A3 dir masseter", _A3S, 1, lambda: srs_dir("masseter_within_1.5s", True), 0),
+    ("i session A3 dir submental", _A3S, 1, lambda: srs_dir("submental_within_1.5s", True), 0),
+    ("i session A3 n", r"\(descriptive; lower in \d+ of (\d+) participants", 1, lambda: srs("masseter_within_1.5s", "n_participants"), 0),
+    # 3.5 chewing cycles per swallow
+    ("i cpm cohort", r"The participants of the cohort performed " + NUM + r" \[", 1, lambda: cyc_per_mark(.5), 0.05),
+    ("i cpm cohort Q1", r"cohort performed [\d.]+ \[" + NUM + r"-", 1, lambda: cyc_per_mark(.25), 0.05),
+    ("i cpm cohort Q3", r"cohort performed [\d.]+ \[[\d.]+-" + NUM + r"\]", 1, lambda: cyc_per_mark(.75), 0.05),
+    ("i cpm session", r"those of the confirmation session performed " + NUM + r" \[", 1, lambda: sess_part("cycles_per_mark"), 0.05),
+    ("i cpm session Q1", r"those of the confirmation session performed [\d.]+ \[" + NUM + r"-", 1, lambda: sess_part("cycles_per_mark", .25), 0.05),
+    ("i cpm session Q3", r"those of the confirmation session performed [\d.]+ \[[\d.]+-" + NUM + r"\] \(Figure 4a\)", 1, lambda: sess_part("cycles_per_mark", .75), 0.05),
+    ("i repeat participants", r"In the (\w+) participants recorded twice", 1, lambda: csr("n_participants"), 0),
+    ("i repeat difference %", r"this number differed by a median of (\d+)% between", 1, lambda: csr("median_abs_diff_pct"), 0.5),
+    ("i repeat ICC", r"Its intraclass correlation was " + NUM + r" \(95% CI", 1, lambda: csr("icc1"), 0.005),
+    ("i repeat ICC lo", r"Its intraclass correlation was [\d.]+ \(95% CI " + NUM + r"-", 1, lambda: csr("icc_lo"), 0.005),
+    ("i repeat ICC hi", r"Its intraclass correlation was [\d.]+ \(95% CI [\d.]+-" + NUM + r"\)", 1, lambda: csr("icc_hi"), 0.005),
+    ("i repeat spearman cpm", r"similar rank correlations \(Spearman " + NUM + r", ", 1, lambda: csr("spearman"), 0.005),
+    ("i repeat spearman cpb", r"similar rank correlations \(Spearman [\d.]+, " + NUM + r" and", 1, lambda: csr("spearman", "cycles_per_bout"), 0.005),
+    ("i repeat spearman bd", r"similar rank correlations \(Spearman [\d.]+, [\d.]+ and " + NUM + r";", 1, lambda: csr("spearman", "bout_dur_s"), 0.005),
+    ("i no-dentures cycles per bout", r"more cycles per bout \(\d+ against (\d+);", 1, lambda: subseq("dent", "cycles_per_bout", "median_no"), 0.5),
+    ("i dentures cycles per bout p", r"more cycles per bout \(\d+ against \d+; p[=<]" + NUM, 1, lambda: subseq("dent", "cycles_per_bout", "p_mwu"), 0.0005),
+    ("i dentures cycles per bout age-adjusted p", r"their older age \(p[=<]" + NUM, 1, lambda: subseq("dent", "cycles_per_bout", "p_age_adjusted"), 0.0005),
+    # 3.6 the submental channel
+    ("i session coherence", r"The confirmation session gave the same result \(coherence " + NUM, 1, lambda: csx("coherence_at_peak"), 0.005),
+    ("i session lag", r"The confirmation session gave the same result \(coherence [\d.]+, lag " + NUM + r" ms", 1, lambda: csx("lag_ms"), 0.5),
+    ("i pse prec", r"Of the PSEs, (\d+)% had a signal within 3 s", 1, lambda: rg("pse", 3, "precision", 100), 0.5),
+    ("i pse chance", r"Of the PSEs, \d+% had a signal within 3 s, against (\d+)% by chance, in the cohort", 1, lambda: rg("pse", 3, "null_precision_mean", 100), 0.5),
+    ("i session pse prec", r"by chance, in the cohort, and (\d+)% against", 1, lambda: csc("pse", 3, "precision", 100), 0.5),
+    ("i session pse chance", r"in the cohort, and \d+% against (\d+)% in the confirmation session", 1, lambda: csc("pse", 3, "null_precision_mean", 100), 0.5),
+    ("i pse recall", r"The PSEs recovered (\d+)% and \d+% of the signals", 1, lambda: rg("pse", 3, "recall", 100), 0.5),
+    ("i session pse recall", r"The PSEs recovered \d+% and (\d+)% of the signals", 1, lambda: csc("pse", 3, "recall", 100), 0.5),
+    ("i boutend recall", _GATE + r"(\d+)% and \d+%\)", 1, lambda: pc("boutend", 3, "recall", 100), 0.5),
+    ("i session boutend recall", _GATE + r"\d+% and (\d+)%\)", 1, lambda: csc("boutend", 3, "recall", 100), 0.5),
+    ("i P(mark|no PSE)", r"\(from (\d+)% to \d+% and from", 1, lambda: tt("PSE in window", "p_mark_given_norule", 100), 0.5),
+    ("i P(mark|PSE)", r"\(from \d+% to (\d+)% and from", 1, lambda: tt("PSE in window", "p_mark_given_rule", 100), 0.5),
+    ("i session P(mark|no PSE)", r"and from (\d+)% to \d+%\), but the effect", 1, lambda: cst("p_mark_given_norule", 100), 0.5),
+    ("i session P(mark|PSE)", r"and from \d+% to (\d+)%\), but the effect", 1, lambda: cst("p_mark_given_rule", 100), 0.5),
+    # 3.6 the shape of the submental bursts (burst_shape.py)
+    ("i bs swallow burst peak", r"median peak " + NUM + r" against [\d.]+ of the bout's", 1, lambda: bs_med("SW_END", "sub_peak"), 0.005),
+    ("i bs chewing burst peak", r"median peak [\d.]+ against " + NUM + r" of the bout's", 1, lambda: bs_med("CHEW", "sub_peak"), 0.005),
+    ("i bs swallow masseter", r"the masseter was silent \(" + NUM + r" against", 1, lambda: bs_med("SW_END", "mas_mean"), 0.005),
+    ("i bs chewing masseter", r"the masseter was silent \([\d.]+ against " + NUM + r"\)", 1, lambda: bs_med("CHEW", "mas_mean"), 0.005),
+    ("i bs C1", r"from all other bursts \(AUC " + NUM + r", 95% CI", 1, lambda: bs("C1", "auc"), 0.005),
+    ("i bs C1 lo", r"from all other bursts \(AUC [\d.]+, 95% CI " + NUM + r"-", 1, lambda: bs("C1", "auc_lo"), 0.005),
+    ("i bs C1 hi", r"from all other bursts \(AUC [\d.]+, 95% CI [\d.]+-" + NUM + r"\)", 1, lambda: bs("C1", "auc_hi"), 0.005),
+    ("i bs C3", r"bout end without a signal \(AUC " + NUM + r", 95% CI", 1, lambda: bs("C3", "auc"), 0.005),
+    ("i bs C3 lo", r"bout end without a signal \(AUC [\d.]+, 95% CI " + NUM + r"-", 1, lambda: bs("C3", "auc_lo"), 0.005),
+    ("i bs C3 hi", r"bout end without a signal \(AUC [\d.]+, 95% CI [\d.]+-" + NUM + r"\)", 1, lambda: bs("C3", "auc_hi"), 0.005),
+    ("i bs C4b", r"random times of chewing \(AUC " + NUM + r", 95% CI", 1, lambda: bs("C4b", "auc"), 0.005),
+    ("i bs C4b lo", r"random times of chewing \(AUC [\d.]+, 95% CI " + NUM + r"-", 1, lambda: bs("C4b", "auc_lo"), 0.005),
+    ("i bs C4b hi", r"random times of chewing \(AUC [\d.]+, 95% CI [\d.]+-" + NUM + r";", 1, lambda: bs("C4b", "auc_hi"), 0.005),
+    # discussion
+    ("i extra s", r"exceeded a typical interval by about " + NUM + r" s", 1, sr_extra_s, 0.05),
+    ("i extra s, sensitive detector", r"or " + NUM + r" s with the more sensitive detector", 1, lambda: (ds(1, "interval0_signal") - ds(1, "interval0_other")) / master("chew_freq_hz"), 0.05),
+    ("i discussion sensitive detector", r"or " + NUM + r" times with a more sensitive cycle detector", 1, lambda: ds(1, "interval0_signal"), 0.05),
+    ("i session cycle-level participants", r"only (\w+) of its participants contributed to the cycle-level tests", 1, lambda: srs("interval_+0_vs_other", "n_participants"), 0),
+    ("i strengths cohort n", r"a cohort of (\d+) adults recorded with a standardised protocol", 1, _COH, 0),
+]
+
+
 _WORDS = {w: i for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+_WORDS.update(first=1, second=2, third=3, fourth=4, fifth=5)
+# the frozen revision-h text (chewing pauses) keeps its own profile, checked on the frozen copy of its main text
+FROZEN_REV_H = BASE / "report" / "frozen_rev_h" / "JOR_Main_Text.docx"
+PROFILES = {"jor_i": (DEFAULT_DOCX, lambda: [c for c in CHECKS + CHECKS_JOR if c[0] in REUSE_I] + CHECKS_JOR_I),
+            "jor": (FROZEN_REV_H, lambda: CHECKS + CHECKS_JOR)}
 
 
 def _num(raw):
@@ -705,10 +1062,12 @@ def manuscript_text(docx_path):
     return "\n".join(p.text for p in d.paragraphs if p.text.strip())
 
 
-def run(docx_path, profile="jor"):
+def run(docx_path, profile="jor_i"):
     txt = manuscript_text(docx_path)
     rows, n_fail, n_missing = [], 0, 0
-    checks = CHECKS + (CHECKS_JNER if profile == "jner" else CHECKS_JOR)
+    checks = CHECKS + CHECKS_JNER if profile == "jner" else PROFILES[profile][1]()
+    labels = [c[0] for c in checks]
+    assert len(labels) == len(set(labels)), "duplicate check labels"
     for label, rgx, grp, fn, tol in checks:
         m = re.search(rgx, txt)
         raw = m.group(grp) if m else None
@@ -754,15 +1113,16 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--regen", action="store_true", help="run the full pipeline first")
     ap.add_argument("--docx", default=None)
-    ap.add_argument("--profile", default="jor", choices=["jor", "jner"],
-                    help="jner: the JNER manuscript (report/JNER_Manuscript.docx) with its extra checks")
+    ap.add_argument("--profile", default="jor_i", choices=["jor_i", "jor", "jner"],
+                    help="jor_i: the rewritten JOR text (revision i, default); jor: the frozen revision-h text "
+                         "(report/frozen_rev_h); jner: the parked JNER package")
     args = ap.parse_args()
     if args.profile == "jner":
         print("The JNER package is frozen at commit c853f00 (84-adult cohort; 175 checks passing there). "
               "Its tables are no longer regenerated: check out that commit to re-run this profile.")
         sys.exit(0)
     if args.docx is None:
-        args.docx = str(DEFAULT_DOCX)
+        args.docx = str(PROFILES[args.profile][0])
     if args.regen:
         print("Regenerating pipeline outputs (this can take several minutes)...")
         sys.path.insert(0, str(BASE / "src"))

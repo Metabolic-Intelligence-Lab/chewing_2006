@@ -81,7 +81,8 @@ STAGES = [(k, lab) for k, lab in ab.ORDER if k not in ("boutend", "pse")]
 def list_files(session_dir):
     """[(participant code, trial, raw path, log path)], participants coded by sorted folder name."""
     out = []
-    subs = sorted(d for d in os.listdir(session_dir) if not d.startswith(".") and os.path.isdir(os.path.join(session_dir, d)))
+    subs = sorted(d for d in os.listdir(session_dir)
+                  if not d.startswith((".", "_")) and os.path.isdir(os.path.join(session_dir, d)))
     for i, sub in enumerate(subs, start=1):
         d = os.path.join(session_dir, sub)
         for f in sorted(os.listdir(d)):
@@ -93,6 +94,33 @@ def list_files(session_dir):
                 continue
             out.append((f"P{i:02d}", int(m.group(1)), os.path.join(d, f), log))
     return out
+
+
+DEMO_FILE = "anagrafica_database-chewing-gt.xlsx"   # register of the volunteers (names, age, sex), private, at the root
+
+
+def demographics(session_dir, out_dir):
+    """Age and sex of the session volunteers from the private register (columns nome, cognome, eta, sesso; sent by the
+    first author on 3 December 2026). The file sits at the root of the session folder, not in a sub-folder, so that
+    list_files() keeps the participant codes. Only aggregates are written (tables/CS_demographics.csv), never names."""
+    p = pathlib.Path(session_dir) / DEMO_FILE
+    if not p.exists():
+        return None
+    d = pd.read_excel(p)
+    n_part = len({c[0] for c in list_files(session_dir)})
+    assert len(d) == n_part, "the register must list every participant of the session"
+    sex = d.sesso.astype(str).str.strip().str.upper().str[0]
+    age = pd.to_numeric(d.eta, errors="coerce")
+    row = dict(n=len(d), n_women=int((sex == "F").sum()), n_men=int((sex == "M").sum()), age_median=float(age.median()),
+               age_q1=float(age.quantile(.25)), age_q3=float(age.quantile(.75)), age_min=float(age.min()),
+               age_max=float(age.max()), n_minors=int((age < 18).sum()))
+    T = pathlib.Path(out_dir) / "tables"
+    T.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([row]).to_csv(T / "CS_demographics.csv", index=False)
+    print("      confirmation session register: %d volunteers, %d women, %d men, age %.1f [%.1f-%.1f], range %.0f-%.0f"
+          % (row["n"], row["n_women"], row["n_men"], row["age_median"], row["age_q1"], row["age_q3"], row["age_min"],
+             row["age_max"]))
+    return row
 
 
 def parse_log(path):

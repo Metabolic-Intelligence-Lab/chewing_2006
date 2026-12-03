@@ -75,6 +75,20 @@ REFS = {
     "nordander2003": "Nordander C, Willner J, Hansson GA, Larsson B, Unge J, Granquist L, et al. Influence of the subcutaneous fat layer, as measured by ultrasound, skinfold calipers and BMI, on the EMG amplitude. Eur J Appl Physiol. 2003;89(6):514-519. doi:10.1007/s00421-003-0819-1",
     "vanderbilt2011": "van der Bilt A. Assessment of mastication with implications for oral rehabilitation: a review. J Oral Rehabil. 2011;38(10):754-780. doi:10.1111/j.1365-2842.2010.02197.x",
     "stepp2012": "Stepp CE. Surface electromyography for speech and swallowing systems: measurement, analysis, and interpretation. J Speech Lang Hear Res. 2012;55(4):1232-1246. doi:10.1044/1092-4388(2011/11-0214)",
+    "lund1991": "Lund JP. Mastication and its control by the brain stem. Crit Rev Oral Biol Med. 1991;2(1):33-64. doi:10.1177/10454411910020010401",
+    "jean2001": "Jean A. Brain stem control of swallowing: neuronal network and cellular mechanisms. Physiol Rev. 2001;81(2):929-969. doi:10.1152/physrev.2001.81.2.929",
+    "steele2010": "Steele CM, Miller AJ. Sensory input pathways and mechanisms in swallowing: a review. Dysphagia. 2010;25(4):323-333. doi:10.1007/s00455-010-9301-5",
+    "dodds1990": "Dodds WJ, Stewart ET, Logemann JA. Physiology and radiology of the normal oral and pharyngeal phases of swallowing. AJR Am J Roentgenol. 1990;154(5):953-963. doi:10.2214/ajr.154.5.2108569",
+    "saitoh2007": "Saitoh E, Shibata S, Matsuo K, Baba M, Fujii W, Palmer JB. Chewing and food consistency: effects on bolus transport and swallow initiation. Dysphagia. 2007;22(2):100-107. doi:10.1007/s00455-006-9060-5",
+    "prinz1995": "Prinz JF, Lucas PW. Swallow thresholds in human mastication. Arch Oral Biol. 1995;40(5):401-403. doi:10.1016/0003-9969(94)00185-E",
+    "fontijn2004": "Fontijn-Tekamp FA, van der Bilt A, Abbink JH, Bosman F. Swallowing threshold and masticatory performance in dentate adults. Physiol Behav. 2004;83(3):431-436. doi:10.1016/j.physbeh.2004.08.026",
+    "peyron2004": "Peyron MA, Mishellany A, Woda A. Particle size distribution of food boluses after mastication of six natural foods. J Dent Res. 2004;83(7):578-582. doi:10.1177/154405910408300713",
+    "mishellany2006": "Mishellany A, Woda A, Labas R, Peyron MA. The challenge of mastication: preparing a bolus suitable for deglutition. Dysphagia. 2006;21(2):87-94. doi:10.1007/s00455-006-9014-y",
+    "woda2006": "Woda A, Foster K, Mishellany A, Peyron MA. Adaptation of healthy mastication to factors pertaining to the individual or to the food. Physiol Behav. 2006;89(1):28-35. doi:10.1016/j.physbeh.2006.02.013",
+    "fontijn2000": "Fontijn-Tekamp FA, Slagter AP, Van Der Bilt A, Van 't Hof MA, Witter DJ, Kalk W, et al. Biting and chewing in overdentures, full dentures, and natural dentitions. J Dent Res. 2000;79(7):1519-1524. doi:10.1177/00220345000790071501",
+    "lassauzay2000": "Lassauzay C, Peyron MA, Albuisson E, Dransfield E, Woda A. Variability of the masticatory process during chewing of elastic model foods. Eur J Oral Sci. 2000;108(6):484-492. doi:10.1034/j.1600-0722.2000.00866.x",
+    "farooq2017": "Farooq M, Sazonov E. Segmentation and characterization of chewing bouts by monitoring temporalis muscle using smart glasses with piezoelectric sensor. IEEE J Biomed Health Inform. 2017;21(6):1495-1503. doi:10.1109/JBHI.2016.2640142",
+    "hiiemae1996": "Hiiemae K, Heath MR, Heath G, Kazazoglu E, Murray J, Sapper D, et al. Natural bites, food consistency and feeding behaviour in man. Arch Oral Biol. 1996;41(2):175-189. doi:10.1016/0003-9969(95)00112-3",
 }
 
 
@@ -134,6 +148,11 @@ def _doc():
     d = Document()
     d.styles["Normal"].font.name = "Calibri"
     d.styles["Normal"].font.size = Pt(11)
+    # file properties: the template's defaults ("python-docx") are replaced by the manuscript's own
+    c = d.core_properties
+    c.author = "Riente A, Capezzone S, Esposito R, De Spirito M, Maulucci G"
+    c.title = globals().get("TITLE", "")
+    c.comments = ""
     return d
 
 
@@ -449,6 +468,45 @@ def numbers():
              csx_lag=f"{CSX.loc['lag_ms', 'median']:.0f}", csx_ratio=f"{CSX.loc['amp_ratio_p95', 'median']:.2f}",
              csx_r=f"{CSX.loc['r_cycle_amp', 'median']:.2f}", csx_lag50=_pct(CSX.frac_abs_lag_le50.iloc[0]))
     N["CSREC"] = pd.read_csv(TAB / "CS_recordings.csv"); N["CSPART"] = pd.read_csv(TAB / "CS_participants.csv")
+    # audit checks (swallow_rhythm_checks.py): weaker cycle after any long interval; detector sensitivity of A1
+    DS = pd.read_csv(TAB / "SR_detector_sensitivity.csv")
+    d0, d1 = DS.iloc[0], DS.iloc[1]
+    N.update(sr_low_iv0=f"{d1.interval0_signal:.2f}", sr_low_iv0_ref=f"{d1.interval0_other:.2f}", sr_low_dir=int(d1.n_longer),
+             sr_low_n=int(d1.n_participants), sr_low_cycles=int(d1.n_cycles), sr_def_cycles=int(d0.n_cycles),
+             sr_low_iv0_1=f"{d1.interval0_signal:.1f}",
+             sr_low_extra_s=f"{(d1.interval0_signal - d1.interval0_other) / float(N['chew_freq'].split()[0]):.1f}")
+    NP = pd.read_csv(TAB / "SR_nextpeak_by_length.csv")
+    npk = lambda a: f"{NP[NP.length_from == a].next_peak_median.iloc[0]:.2f}"
+    N.update(np_norm=npk(0.8), np_23=npk(2.0), np_35=npk(3.0))
+    LI = pd.read_csv(TAB / "SR_long_intervals.csv")
+    for tag, (a, b) in (("li", (2.0, 5.0)), ("li2", (2.0, 3.5))):
+        r = LI[(LI.length_from == a) & (LI.length_to == b)].iloc[0]
+        N.update({f"{tag}_sig": f"{r.next_peak_signal:.2f}", f"{tag}_nosig": f"{r.next_peak_no_signal:.2f}",
+                  f"{tag}_n": int(r.n_participants), f"{tag}_weaker": int(r.n_weaker_with_signal), f"{tag}_p": fp(r.p),
+                  f"{tag}_pnum": float(r.p), f"{tag}_len_sig": f"{r.length_signal:.2f}",
+                  f"{tag}_len_nosig": f"{r.length_no_signal:.2f}"})
+    CSRr = pd.read_csv(TAB / "CS_repeat.csv").set_index("metric")
+    N.update(cs_rep_sp=f"{CSRr.loc['cycles_per_mark', 'spearman']:.2f}",
+             cs_rep_cpb_sp=f"{CSRr.loc['cycles_per_bout', 'spearman']:.2f}",
+             cs_rep_bd_sp=f"{CSRr.loc['bout_dur_s', 'spearman']:.2f}")
+    # shape of the submental bursts (burst_shape.py, exploratory, cohort)
+    BS = pd.read_csv(TAB / "BS_summary.csv").set_index("comparison"); N["BS"] = BS
+    for k in ("C1", "C2", "C3", "C4", "C1s", "C3s", "C4b"):
+        r = BS.loc[k]
+        N.update({f"bs_{k.lower()}": f"{r.auc:.2f}", f"bs_{k.lower()}_lo": f"{r.auc_lo:.2f}", f"bs_{k.lower()}_hi": f"{r.auc_hi:.2f}",
+                  f"bs_{k.lower()}_npos": int(r.n_pos), f"bs_{k.lower()}_nneg": int(r.n_neg),
+                  f"bs_{k.lower()}_part": int(r.n_participants_pos)})
+    BB = pd.read_csv(TAB / "BS_bursts.csv"); med = BB.groupby("group")[["sub_peak", "mas_mean"]].median()
+    N.update(bs_sw_peak=f"{med.loc['SW_END', 'sub_peak']:.2f}", bs_chew_peak=f"{med.loc['CHEW', 'sub_peak']:.2f}",
+             bs_sw_mas=f"{med.loc['SW_END', 'mas_mean']:.2f}", bs_chew_mas=f"{med.loc['CHEW', 'mas_mean']:.2f}")
+    BF = pd.read_csv(TAB / "BS_feature_auc.csv"); N["BSF"] = BF
+    f4 = BF[BF.comparison == "C4b"].set_index("feature").auc
+    N.update(bs_c4b_peak_auc=float(f4["submental peak"]), bs_c4b_fwhm_auc=float(f4["half-width"]))
+    # age and sex of the session volunteers (aggregates of the private register, confirmation.demographics)
+    D = pd.read_csv(TAB / "CS_demographics.csv").iloc[0]
+    N.update(cs_women=int(D.n_women), cs_men=int(D.n_men), cs_age_med=f"{D.age_median:.1f}",
+             cs_age_iqr=f"{D.age_median:.1f} [{D.age_q1:.1f}-{D.age_q3:.1f}]", cs_age_min=f"{D.age_min:.0f}",
+             cs_age_max=f"{D.age_max:.0f}", cs_minors=int(D.n_minors))
     # ---- revision h: chewing pauses as the single message; sequence metrics (Table 3)
     from scipy.stats import spearmanr
     seqc = demo.merge(PSUB[["ID", "n_marks", "T_s"]], on="ID", how="left")
@@ -474,6 +532,43 @@ def numbers():
     N.update(cs_rep_first1=f"{CSR.loc['cycles_per_mark', 'median_first']:.1f}", cs_rep_second1=f"{CSR.loc['cycles_per_mark', 'median_second']:.1f}",
              cs_rep_mad=f"{CSR.loc['cycles_per_mark', 'median_abs_diff_pct']:.0f}")
     N["demo"] = demo; N["dvs"] = dvs
+    # ---- revision i: the swallow in the chewing sequence (swallow_rhythm.py; session test pre-registered)
+    for pre, lab in (("sr", "SR"), ("srs", "SRS")):
+        S = pd.read_csv(TAB / f"{lab}_summary.csv").set_index("metric"); N[f"{lab}_SUMMARY"] = S
+        DIR = pd.read_csv(TAB / f"{lab}_direction.csv").set_index("metric"); N[f"{lab}_DIRECTION"] = DIR
+        N[f"{lab}_PROFILE"] = pd.read_csv(TAB / f"{lab}_profile.csv")
+
+        def put(key, metric, below=False):
+            r = S.loc[metric]
+            N[f"{pre}_{key}"] = f"{r.signals:.2f}"; N[f"{pre}_{key}_ref"] = f"{r.reference:.2f}"
+            N[f"{pre}_{key}_n"] = int(r.n_participants); N[f"{pre}_{key}_ev"] = int(r.n_events)
+            N[f"{pre}_{key}_dir"] = int(DIR.loc[metric, "n_lower" if below else "n_higher"])   # exact: ties not counted
+            N[f"{pre}_{key}_tie"] = int(DIR.loc[metric, "n_tie"])
+            N[f"{pre}_{key}_p"] = fp(r.p); N[f"{pre}_{key}_p1"] = fp(r.p_less if below else r.p_greater)
+            N[f"{pre}_{key}_pnum"] = float(r.p); N[f"{pre}_{key}_p1num"] = float(r.p_less if below else r.p_greater)
+        put("iv0", "interval_+0_vs_other"); put("ivm1", "interval_-1_vs_other"); put("ivp1", "interval_+1_vs_other")
+        put("ivp3", "interval_+3_vs_other")
+        put("iv0t", "interval_+0_vs_random_time")
+        for k in range(1, 6):
+            put(f"pkm{k}", f"cycle_peak_-{k}_vs_other", below=True); put(f"pkp{k}", f"cycle_peak_+{k}_vs_other", below=True)
+        put("close", "masseter_closure"); put("sil", "masseter_silence", below=True); put("dclose", "submental_closure")
+        put("a3m", "masseter_within_1.5s", below=True); put("a3d", "submental_within_1.5s", below=True)
+        put("lastpk", "masseter_last_peak")
+    ph = sorted([("iv0", N["srs_iv0_p1num"]), ("close", N["srs_close_p1num"])], key=lambda x: x[1])
+    holm = {ph[0][0]: min(1.0, 2 * ph[0][1])}; holm[ph[1][0]] = min(1.0, max(holm[ph[0][0]], ph[1][1]))
+    N.update(srs_iv0_holm=fp(holm["iv0"]), srs_close_holm=fp(holm["close"]),
+             srs_iv0_ok=N["srs_iv0_p1num"] < 0.05, srs_iv0_holm_ok=holm["iv0"] < 0.05,
+             srs_close_ok=N["srs_close_p1num"] < 0.05, srs_pkp1_ok=N["srs_pkp1_p1num"] < 0.05,
+             srs_n_participants=len(pd.read_csv(TAB / "SRS_participants.csv").query("analysis == 'A1'")))
+    sr_prof = N["SR_PROFILE"]; pk = sr_prof[sr_prof.measure == "cycle_peak"].set_index("position")
+    rec_pos = [p for p in range(1, 6) if abs(pk.loc[p, "signals_median"] - pk.loc[p, "other_median"]) <= 0.05]
+    N["sr_amp_recovery"] = _word(min(rec_pos)) if rec_pos else "five"
+    N["sr_pkp1_drop"] = f"{100 * (1 - float(N['sr_pkp1'])):.0f}"
+    N["sr_pkm_drop"] = f"{100 * (1 - (float(N['sr_pkm1']) + float(N['sr_pkm2'])) / 2):.0f}"
+    # extra duration of the interval containing a swallow, in seconds at the cohort's median chewing frequency
+    N["sr_extra_s"] = f"{(float(N['sr_iv0']) - float(N['sr_iv0_ref'])) / float(N['chew_freq'].split()[0]):.1f}"
+    cpm_part = N["CSREC"].groupby("participant").cycles_per_mark.median()
+    N.update(cs_cyc_per_mark=_iqr(cpm_part, 1), cs_cpm_n=int(cpm_part.notna().sum()))
     return N
 
 
@@ -487,11 +582,10 @@ def _word(n):
 
 
 # ============================================================ text
-TITLE = ("Chewing pauses mark swallows during eating: a masseter surface electromyography study with a "
-         "confirmation session")
-RUNNING_TITLE = "Chewing pauses mark swallows"   # 28 characters, no abbreviation
-KEYWORDS = ("Electromyography; Mastication; Deglutition; Masseter Muscle; Feeding Behavior; "
-            "Wearable Electronic Devices")   # six MeSH headings
+TITLE = "Swallowing reorganises the chewing rhythm: a wearable masseter electromyography study during eating"
+RUNNING_TITLE = "Swallowing reorganises chewing"   # 30 characters, no abbreviation
+KEYWORDS = ("Mastication; Deglutition; Electromyography; Masseter Muscle; Wearable Electronic Devices; "
+            "Feeding Behavior")   # six MeSH headings
 
 CYLAB = {"rise_time_s": "rise time", "duration_s": "burst duration", "peak": "peak amplitude",
          "area": "area", "inst_rate_hz": "instantaneous rate"}
@@ -545,31 +639,73 @@ def _pse_both_samples(N):
 
 
 def abstract_text(N):
-    all_part = N["cs_be_above"] == N["cs_be_part"]
     return [
-        ("Background", "Swallows are embedded in the masticatory sequence, but wearable chewing monitors do not report them."),
-        ("Objectives", "To test whether pauses in the chewing rhythm recorded by a single masseter surface electromyography (sEMG) "
-         "channel mark the swallows of eating."),
-        ("Methods", f"In this cross-sectional study {N['n_cohort']} adults ate a food sample while a wearable recorded masseter sEMG, "
-         "raising a hand at each swallow (the marks). Chewing cycles were counted as envelope peaks; pauses were bout ends (at "
-         "least 3 s) and rhythm gaps (intervals longer than twice the median cycle interval), scored against the marks with a "
-         f"circular-shift chance level. The analysis was repeated, with unchanged parameters, in a confirmation session of "
-         f"{N['cs_n']} volunteers."),
-        ("Results", f"Inside the bouts chewing slowed by {100 * (1 - float(N['rg_dip_ratio'])):.0f}% around the marks. A bout end had "
-         f"a mark within 3 s in {N['pc_boutend_3_prec']}% of cases versus {N['pc_boutend_3_null']}% by chance, "
-         + ("in every oral-health subgroup including denture wearers, " if N["sub_all_sig"] else "in most oral-health subgroups, ")
-         + f"and in {N['cs_boutend_3_prec']}% versus {N['cs_boutend_3_null']}% in the confirmation session"
-         + (f", in all {N['cs_be_part']} participants. " if all_part else ". ")
-         + f"Bout ends and rhythm gaps together accounted for {N['rg_boutend_gaps_3_rec']}% of the marks (chance "
-         f"{N['rg_boutend_gaps_3_nullrec']}%) and for {N['cs_boutend_gaps_3_rec']}% ({N['cs_boutend_gaps_3_nullrec']}%) in the "
-         f"confirmation session. Chewing cycles per signalled swallow were reproducible between the two recordings of "
-         f"{_word(N['cs_rep_n'])} participants (intraclass correlation {N['cs_rep_icc']}). A submental channel added little."),
-        ("Conclusion", "Pauses of the chewing rhythm mark most signalled swallows, so a single masseter channel carries "
-         "swallow-timing information."),
+        ("Background", "Swallows occur during chewing, but the chewing rhythm around them has rarely been measured outside "
+         "the laboratory."),
+        ("Objectives", "To describe the chewing rhythm around signalled swallows with a wearable masseter surface "
+         "electromyography (sEMG) channel."),
+        ("Methods", f"In this cross-sectional study, {N['n_cohort']} adults wore masseter and submental sEMG electrodes, ate a "
+         "rice cake and raised a hand at each swallow. We compared the chewing cycles around each signal with the "
+         f"participant's other cycles. A confirmation session of {N['cs_n']} volunteers tested three pre-specified "
+         "hypotheses: a longer interval containing the signal (H1, primary), higher masseter activity at the start of "
+         "pauses with a signal (H2, primary) and a weaker next cycle (H3, secondary)."),
+        ("Results", f"Of the signals, {N['pe_inbout']}% fell during chewing and {N['pe_inwin']}% near the end of a bout. "
+         f"During chewing, the interval containing a signal lasted {N['sr_iv0']} times the median interval (other "
+         f"intervals {N['sr_iv0_ref']}; longer in {N['sr_iv0_dir']} of {N['sr_iv0_n']} participants; {N['sr_low_iv0']} with a "
+         f"more sensitive detector). The next cycle was weaker ({N['sr_pkp1']} against {N['sr_pkp1_ref']} of the "
+         "median peak), as after other long intervals. In the confirmation session, "
+         f"H1 met the pre-specified criterion ({N['srs_iv0_dir']} of {N['srs_iv0_n']} participants, {P(N['srs_iv0_p1'])}) "
+         f"but not the correction for two tests, H2 was not confirmed, and H3 was confirmed ({N['srs_pkp1_dir']} of "
+         f"{N['srs_pkp1_n']}, {P(N['srs_pkp1_p1'])}). The chewing cycles per signalled swallow (median "
+         f"{N['cyc_per_mark'].split()[0]}) were almost identical in the {_word(N['cs_rep_n'])} participants recorded twice "
+         f"in one sitting (intraclass correlation {N['cs_rep_icc']})."),
+        ("Conclusion", "Around signalled swallows, a wearable masseter channel records a longer chewing interval. An "
+         "instrumental swallow reference must confirm it."),
     ]
+
+def _claims_guard(N):
+    """The text states these outcomes in words: stop the build if the tables say otherwise."""
+    f = lambda k: float(str(N[k]).lstrip("<>"))
+    assert N["srs_iv0_ok"] and not N["srs_iv0_holm_ok"], "H1 wording (criterion met, not after Holm)"
+    assert not N["srs_close_ok"], "H2 wording (not confirmed)"
+    assert N["srs_pkp1_ok"], "H3 wording (confirmed)"
+    assert max(N["sr_iv0_p1num"], N["sr_pkp1_p1num"], N["sr_close_p1num"]) < 0.001
+    assert 2.3 <= float(N["sr_iv0"]) <= 2.7, "'about two and a half times'"
+    assert 64 <= int(N["pe_inbout"]) <= 69, "'two thirds'"
+    assert 0.8 <= float(N["pe_off_med"]) <= 1.4 and 0.8 <= float(N["sr_extra_s"]) <= 1.2, "'about a second'"
+    assert N["sub_all_sig"] and not N["cpm_dental_sig"]
+    assert f("dent_cpb_p") < 0.05 <= f("dent_cpb_padj")
+    assert N["sr_a3m_dir"] > N["sr_a3m_n"] / 2 and N["sr_a3d_dir"] > N["sr_a3d_n"] / 2
+    assert N["srs_a3m_dir"] > N["srs_a3m_n"] / 2 and N["srs_a3d_dir"] > N["srs_a3d_n"] / 2
+    assert f("cs_boutend_enr_lo") > 1 and N["cs_be_above"] == N["cs_be_part"]
+    assert f("tt_pse_p") < 0.05 and f("cst_pse_p") < 0.05 and f("tt_pse_gee_p") >= 0.05 and f("cst_pse_gee_p") >= 0.05
+    assert int(N["rg_pse_3_rec"]) < int(N["pc_boutend_3_rec"]) and int(N["cs_pse_3_rec"]) < int(N["cs_boutend_3_rec"])
+    assert float(N["cs_rep_icc"]) > max(float(N["cs_rep_cpb_icc"]), float(N["cs_rep_bd_icc"]))
+    assert N["cs_minors"] == 0, "'adult volunteers'"
+    assert float(N["bs_c1"]) >= 0.75 and float(N["bs_c3"]) < 0.65 and float(N["bs_c3_lo"]) < 0.5, "burst-shape wording"
+    assert 0.65 <= float(N["bs_c4b"]) < 0.75 and N["bs_c4b_peak_auc"] < 0.5 < N["bs_c4b_fwhm_auc"], "'smaller and broader'"
+    assert float(N["bs_sw_peak"]) < float(N["bs_chew_peak"]) and float(N["bs_sw_mas"]) < float(N["bs_chew_mas"])
+    assert float(N["cs_age_med"]) < float(N["age_med"]), "'were younger than the cohort'"
+    assert N["li_pnum"] >= 0.05, "'not clearly weaker'"
+    assert N["li2_pnum"] < 0.05 and N["li2_weaker"] > N["li2_n"] / 2, "'in a narrower range of lengths it was weaker'"
+    assert N["srs_ivp3_dir"] == N["srs_ivp3_n"], "'longer in all participants' (session interval +3)"
+    assert float(N["cs_off_med"]) > float(N["pe_off_med"]), "'later than in the cohort'"
+    assert float(N["np_norm"]) > float(N["np_23"]) > float(N["np_35"]), "'the longer the interval, the weaker the cycle'"
+    assert float(N["sr_low_iv0_ref"]) < float(N["sr_low_iv0"]) < float(N["sr_iv0"]), "'smaller but still present'"
+    assert N["sr_low_dir"] >= 0.8 * N["sr_low_n"], "'still present'"
+
+
+def _both(N, pre):
+    a, b, n = N[f"{pre}_a3m_dir"], N[f"{pre}_a3d_dir"], N[f"{pre}_a3m_n"]
+    return f"{a} of {n} participants for each channel" if a == b else f"{a} and {b} of {n} participants"
+
+
+def _ord(word):
+    return {"two": "second", "three": "third", "four": "fourth", "five": "fifth"}.get(word, word)
 
 
 def build_main(doc, N, with_title=True):
+    import swallow_rhythm as SRM
     _WORDS["main"] = 0
     if with_title:
         _title_block(doc)
@@ -583,284 +719,400 @@ def build_main(doc, N, with_title=True):
     p = doc.add_paragraph(); r = p.add_run("Keywords: "); r.bold = True; r.font.size = Pt(10)
     p.add_run(KEYWORDS).font.size = Pt(10)
     N["abstract_words"] = n_abs
-    all_part = N["cs_be_above"] == N["cs_be_part"]
-    cs_ok = float(N["cs_boutend_3_p"].lstrip("<>")) < 0.05 and float(N["cs_boutend_enr_lo"]) > 1
-    dip_pct = f"{100 * (1 - float(N['rg_dip_ratio'])):.0f}"
+    _claims_guard(N)
+    K = SRM.K
+    cl = f"{SRM.CLOSURE[0]:.1f}-{SRM.CLOSURE[1]:.1f}"
 
     # ---------- 1 Introduction ----------
     h(doc, "1. Introduction", 1)
     para_cited(doc,
-        "In the process model of feeding, chewed food is transported to the oropharynx and accumulates there while chewing "
-        f"continues, so that swallows are embedded in the masticatory sequence rather than appended to it{cite('hiiemae1999,palmer1992,matsuo2008')}. "
-        f"A bite needs more than one swallow, the last of which, the terminal swallow, clears the residue{cite('okada2007')}. The number of "
-        f"chewing cycles before swallowing, the swallowing threshold of prosthodontic research{cite('vanderbilt2011')}, depends on the "
-        f"food and the individual{cite('pereira2016')} and is linked to eating rate, satiation and postprandial "
-        f"metabolism{cite('robinson2014,zhu2013')} and to the screening of oropharyngeal dysphagia{cite('baijens2016')}.")
+        "Chewing and swallowing alternate and overlap when a person eats solid food. In the process model of feeding, portions "
+        "of the chewed food move into the oropharynx and accumulate there while chewing "
+        f"continues{cite('hiiemae1999,palmer1992')}. Swallows therefore occur within the masticatory sequence. A bite needs "
+        f"more than one swallow, and the last one, the terminal swallow, clears the residue{cite('okada2007')}. "
+        "Videofluoroscopy and jaw tracking have described how the two behaviours are coordinated. A swallow during feeding "
+        "begins in the intercuspal phase of a masticatory cycle, with the jaw closed, and prolongs that "
+        f"cycle{cite('palmer1992,matsuo2008')}. These imaging studies took place in the laboratory and included few "
+        "participants.")
     para_cited(doc,
-        f"Chewing is captured by surface electromyography (sEMG) of the jaw elevators{cite('castroflorio2008,po2011')} and by jaw-motion "
-        f"wearables{cite('sazonov2008')}; we previously introduced a low-cost masseter sEMG device{cite('riente2023')} and applied it to "
-        f"glucose homeostasis{cite('riente2024')} and trigeminal neuralgia{cite('riente2025')}. Swallowing is monitored with submental "
-        f"sEMG, a composite of mylohyoid, digastric, geniohyoid and genioglossus activity{cite('palmerpm1999')}, with normative data and a "
-        f"screening role in dysphagia{cite('vaiman2004,vaiman2009,crary2006,ertekin1996')}. Automatic sEMG swallow detectors, from "
-        f"feature-based rules{cite('constantinescu2018')} and EMG-bioimpedance systems{cite('schultheiss2014')} to deep-learning "
-        f"classifiers{cite('mercado2025,shin2024')}, and cervical auscultation and accelerometry{cite('dudik2015')} were validated on "
-        "discrete command swallows, not during chewing; in multi-sensor dietary monitors swallow detection "
-        f"has been the least precise task{cite('amft2008')}, and few wearables integrate oral processing and "
-        f"swallowing{cite('inostroza2025')}.")
+        "The number of chewing cycles before a swallow is a classical measure in oral rehabilitation. This number, the "
+        "swallowing threshold, depends on the food and on the individual, including age and "
+        f"dentition{cite('prinz1995,woda2006,vanderbilt2011')}. The amount of chewing per swallow is linked to eating rate, "
+        f"satiation and postprandial metabolism{cite('zhu2013,robinson2014,pereira2016')}. Most studies measured it on single "
+        f"test portions chewed until the urge to swallow{cite('fontijn2004')}.")
     para_cited(doc,
-        "A swallow during feeding starts in the intercuspal phase of a masticatory cycle, with the jaw held "
-        f"closed{cite('palmer1992,matsuo2008')}, so it should interrupt the chewing rhythm: briefly when chewing resumes, and for "
-        "longer when the terminal swallow ends a chewing sequence. A masseter monitor records every chewing cycle and therefore "
-        "every pause. We asked whether the pauses of the chewing rhythm on a single masseter channel, the ends of the masticatory "
-        "bouts and the shorter gaps inside them, coincide with the swallows signalled by adults eating a food sample; whether the "
-        "result holds, with unchanged parameters, in a separate confirmation session; how reproducible the number of chewing "
-        "cycles per swallow is; and whether a submental channel, whose muscles also move the jaw and tongue in every chewing "
-        f"cycle{cite('monaco2008')}, adds information.")
+        f"Surface electromyography (sEMG) of the jaw elevators records chewing{cite('castroflorio2008')}, also outside the "
+        f"laboratory{cite('po2011')}, and wearable sensors divide eating into chewing bouts{cite('sazonov2008,farooq2017')}. We developed a low-cost "
+        f"wearable masseter sEMG device{cite('riente2023')} and used it in studies of glucose homeostasis{cite('riente2024')} "
+        f"and trigeminal neuralgia{cite('riente2025')}. Sensors on the neck, including submental sEMG, record "
+        f"swallowing{cite('vaiman2004,crary2006')}. Automatic swallow detectors{cite('constantinescu2018,schultheiss2014,mercado2025')} "
+        "were validated on command swallows, not during chewing, when mastication also activates the same "
+        f"muscles{cite('amft2008')}. Few wearable devices record both behaviours{cite('inostroza2025')}.")
+    para_cited(doc,
+        "If a swallow prolongs the cycle that contains it, a channel on a jaw-closing muscle should record a longer interval "
+        "between two chewing cycles at each swallow. This study described the chewing rhythm recorded by a single wearable "
+        "masseter channel around the swallows that adults signalled while eating a food sample. The study had four aims: to "
+        "locate the signalled swallows in the masticatory sequence, to compare the chewing cycles around a signal with the "
+        "other cycles of the same participant, to test these differences in a separate confirmation session with tests "
+        "specified in advance, and to count the chewing cycles per signalled swallow. We also recorded a submental channel "
+        "and report its contribution.")
 
     # ---------- 2 Methods ----------
+    N["intro_words"] = _WORDS["main"]
     h(doc, "2. Materials and methods", 1)
     h(doc, "2.1 Participants", 2)
     para_cited(doc,
         "Volunteers were enrolled at the Università Cattolica del Sacro Cuore in Rome in October 2025, in a project that also "
-        "assessed body composition, handgrip strength and cardiorespiratory fitness (Supporting Information S2); participation was "
-        "open to any volunteer. The study followed the Declaration of Helsinki, was approved by the Ethics Committee of Università "
-        "Cattolica del Sacro Cuore (ID 3147) and all participants gave written informed consent. In all, "
-        f"{N['n_recorded']} individuals were recorded once each; the analysis cohort comprised the {N['n_cohort']} adults with a record "
-        f"in the study database (Table 1); the {N['n_minor']} participants younger than 18 years, whose mastication "
-        f"changes with growth and dental development, and the {N['n_nometa']} recordings without a record were excluded from every "
-        "participant-level analysis (Supporting Information S1). No sample size was calculated in advance; every eligible recording "
-        f"was analysed. For the confirmation session, {N['cs_n']} adult volunteers "
-        f"were recorded in November 2026, {_word(N['cs_two'])} of them twice in succession ({N['cs_rec']} recordings).")
+        "assessed body composition, handgrip strength and cardiorespiratory fitness (Supporting Information S2). Participation "
+        "was open to any volunteer. The study followed the Declaration of Helsinki and was approved by the Ethics Committee of "
+        "Università Cattolica del Sacro Cuore (ID 3147). All participants gave written informed consent. In all, "
+        f"{N['n_recorded']} individuals were recorded once each. The analysis cohort comprised the {N['n_cohort']} adults with a "
+        f"record in the study database (Table 1). We excluded from every participant-level analysis the {N['n_minor']} "
+        "participants younger than 18 years, whose mastication changes with growth and dental development, and the "
+        f"{N['n_nometa']} recordings without a record (Supporting Information S1). We did not calculate a sample size in advance "
+        f"and analysed every eligible recording. For the confirmation session, {N['cs_n']} adult volunteers "
+        f"({N['cs_women']} women, {N['cs_men']} men; median age {N['cs_age_med']} years, range "
+        f"{N['cs_age_min']}-{N['cs_age_max']}) were recorded in November 2026, {_word(N['cs_two'])} of them twice in "
+        f"succession ({N['cs_rec']} recordings).")
     h(doc, "2.2 Recording system and protocol", 2)
     para_cited(doc,
-        f"The device{cite('riente2023')} comprises two single-channel EMG amplifier modules with on-board rectification and low-pass "
-        "filtering (Muscle Sensor v3, Advancer Technologies, USA), sampled every 10 ms by a microcontroller board (Nano 33 BLE, "
-        f"Arduino, Italy) and stored with 1-s timestamps. Each channel uses three disposable adhesive surface "
-        f"electrodes{cite('riente2023')}, over the left masseter (belly and lower end) or the submental "
-        "region (midline and right lateral end), with the reference on the zygomatic arch; the modules share the board ground. "
-        f"Amplitudes are uncalibrated arbitrary units (a.u.), attenuated by subcutaneous tissue{cite('nordander2003')}, so "
-        "intensities are relative. Participants sat still and ate a standardised food sample, a rice cake of about 9.5 g, "
-        "as during a normal meal, raising a hand at each swallow; the operator pressed a key at each signalled swallow, "
-        "logged with 1-s resolution (the marks). Participants often omitted the signal, so the marks undercount the swallows. "
-        f"Recordings lasted {N['dur_min']}-{N['dur_max']} s (median {N['dur_med']} s; Supporting Information S2). The confirmation "
-        "session used the same device, food sample and signalling.")
-    h(doc, "2.3 Chewing cycles, bouts and pauses", 2)
+        f"The device{cite('riente2023')} has two single-channel EMG amplifier modules with on-board rectification and low-pass "
+        "filtering (Muscle Sensor v3, Advancer Technologies, USA). A microcontroller board (Nano 33 BLE, Arduino, Italy) "
+        "samples both channels every 10 ms and stores them with 1-s timestamps. Each channel uses three disposable adhesive "
+        f"surface electrodes{cite('riente2023')}, over the left masseter (belly and lower end) or over the submental region "
+        "(midline and right lateral end), with the reference on the zygomatic arch (Figure 1a-b). The two modules share the "
+        "board ground. Amplitudes are uncalibrated arbitrary units (a.u.) and are attenuated by subcutaneous "
+        f"tissue{cite('nordander2003')}, so intensities are relative. Participants sat still and ate a standardised food "
+        "sample, a rice cake of about 9.5 g, as during a normal meal. They raised a hand at each swallow, and the operator "
+        "pressed a key at each signalled swallow. The software logged these signals with 1-s resolution. Participants often "
+        f"omitted the signal, so the signals undercount the swallows. Recordings lasted {N['dur_min']}-{N['dur_max']} s (median "
+        f"{N['dur_med']} s; Supporting Information S2). The confirmation session used the same device, food sample and "
+        "signalling.")
+    h(doc, "2.3 Chewing cycles and masticatory bouts", 2)
     para_cited(doc,
-        "Offline, the mean of the first 0.5 s was subtracted from each channel and negative values clipped. The masseter envelope was "
-        "median-filtered (0.51 s) and thresholded at the 25th percentile of its active values; masticatory bouts were above-threshold "
-        f"periods of at least 3 s separated by pauses of at least 3 s{cite('riente2023')} (Supporting Information S4). Chewing cycles "
-        "were counted as peaks of the 0.11-s median-filtered masseter envelope inside each bout (prominence at least 20% of the "
-        "bout's 95th percentile, at least 0.35 s apart); the count was checked against the spectral peak of the envelope, against "
-        "its two parameters and against the real-time count of the acquisition software, and replaces the run-based count of our "
-        "earlier pipeline (Supporting Information S3). Two kinds of pause were taken from the masseter channel alone: bout ends, "
-        "the long pauses that close a bout, and rhythm gaps, inter-cycle intervals longer than twice the recording's median "
-        "interval, with their midpoint inside a bout and more than 1 s before its end (1.5, 2.5 and 3 times were tested for "
-        "sensitivity; Supporting Information S15). The gap rule was defined on the cohort after the bout-end analysis and is "
-        "exploratory there; the confirmation session tested both rules unchanged. Sequence metrics were bouts per recording, bout "
-        "duration, cycles per bout, chewing frequency and chewing cycles per signalled swallow.")
-    h(doc, "2.4 Pauses and the signalled swallows", 2)
+        "Offline, the mean of the first 0.5 s was subtracted from each channel and negative values were clipped. The masseter "
+        "envelope was median-filtered (0.51 s) and thresholded at the 25th percentile of its active values. Masticatory bouts "
+        f"were above-threshold periods of at least 3 s separated by pauses of at least 3 s{cite('riente2023')}. A bout end is "
+        "the start of such a pause (Figure 1c; Supporting Information S4, S12). Chewing cycles were counted as peaks of the 0.11-s "
+        "median-filtered masseter envelope inside each bout (prominence at least 20% of the bout's 95th percentile, at least "
+        "0.35 s apart). We checked this count against the spectral peak of the envelope, against its two parameters and "
+        "against the real-time count of the acquisition software. It replaces the run-based count of our earlier pipeline "
+        "(Supporting Information S3). The sequence metrics were bouts per recording, bout duration, cycles per bout, chewing "
+        "frequency (the reciprocal of the median inter-cycle interval) and chewing cycles per signalled swallow.")
+    h(doc, "2.4 The chewing cycles around the signalled swallows", 2)
     para_cited(doc,
-        "The marks served as a concordance reference, never as a gold standard. Sample indices were "
-        f"converted to time with each recording's effective sampling rate ({N['fs_min']}-{N['fs_max']} Hz) and compared with the "
-        "marks in clock time. Each mark was classified as falling during a bout, inside a bout-end window "
-        f"(the 'phase-end' window, 1 s before to 8 s after a bout end, where the terminal swallow is expected{cite('palmer1992,okada2007')}), "
-        "or elsewhere. Bout ends, rhythm gaps and their union were scored as the fraction of events with a mark within 2, 3, 5 or "
-        "10 s (a precision proxy, a lower bound because the marks undercount the swallows) and as the fraction of marks with an "
-        "event within the same tolerance (marks recovered), against 1000 circular shifts of each recording's marks (enrichment = "
-        "observed/chance), against a null restricted to the eating period, and after re-segmenting the bouts with pauses of 2 and "
-        "4 s. The chewing rate around the marks lying at least 6 s inside a bout was "
-        "compared with that around random times in the same bouts (participant bootstrap; Wilcoxon test). Concordance was "
-        "recomputed within questionnaire subgroups, and sequence metrics were compared by dental status with an age-adjusted rank "
-        "regression (exploratory; Supporting Information S16).")
-    h(doc, "2.5 Confirmation session", 2)
+        "The signals served as a temporal reference, as the urge to swallow does in studies of the swallowing "
+        f"threshold{cite('prinz1995,fontijn2004')}. They were not a gold standard. Sample indices were converted to time with "
+        f"each recording's effective sampling rate ({N['fs_min']}-{N['fs_max']} Hz) and compared with the signals in clock time. "
+        "The signal follows the swallow by a variable delay, and signals and samples carry 1-s timestamps, so a signal is "
+        "located only to within about one chewing cycle. Each signal was assigned to one of three locations: during a bout, in the window from 1 s before to 8 s after a bout "
+        f"end where the terminal swallow is expected{cite('palmer1992,okada2007')}, or elsewhere. Three analyses, defined on "
+        "the cohort and exploratory there, described the chewing around the signals (Supporting Information S5). The first analysis used each signal "
+        f"inside a bout with at least {_word(K)} chewing cycles of the same bout on either side of the inter-cycle interval "
+        f"that contained it. The {_word(2 * K + 1)} intervals centred on that interval were divided by the recording's median "
+        f"inter-cycle interval, and the {_word(2 * K + 2)} surrounding cycle peaks by its median cycle peak. Because the signal "
+        "follows the swallow by a variable delay, the swallow may lie in the interval containing the signal or in an earlier "
+        "one, so we also examined the neighbouring intervals. The reference was the same profile centred on every other eligible interval of the recording, away from the "
+        "signals. A second reference drew intervals in proportion to their length, as random times do. The second "
+        f"analysis used the pauses inside the bouts, defined as intervals of {SRM.PAUSE_MIN:g}-{SRM.PAUSE_MAX:g} times the "
+        "median. The masseter envelope, divided by its 95th percentile inside the bouts, was aligned to the last chewing peak "
+        f"and averaged {cl} s after it (closure) and {SRM.SILENCE[0]:.1f}-{SRM.SILENCE[1]:.1f} s after it. We compared "
+        f"pauses with a signal (from {SRM.MARK_PRE:g} s before the pause to {SRM.MARK_POST:g} s after it) and pauses without "
+        f"one within {SRM.FAR_S:g} s. The third analysis averaged both envelopes within {SRM.ML_CORE:g} s of the signals and "
+        "of random times of the eating period. After the session test, two checks were added on the cohort: the peak of the cycle after "
+        "every eligible interval as a function of the interval's length, with and without a signal, and the first analysis "
+        f"repeated with cycles detected at a prominence of 10% instead of 20%. Each bout end was scored as matched or not to "
+        "a signal within 3 s before or after it (one-to-one matching), against 1000 circular shifts of each recording's "
+        "signals. We recomputed this concordance within questionnaire "
+        "subgroups and compared the sequence metrics by dental status with an age-adjusted rank regression (exploratory; "
+        "Supporting Information S6, S8).")
+    h(doc, "2.5 Confirmation session and pre-specified tests", 2)
     para_cited(doc,
-        "In the confirmation session the same events were computed with every parameter unchanged and scored as above, within the "
-        "interval logged by the operator, because the stored files ran on after the log was stopped (Supporting Information S17). "
-        "Confidence intervals resampled participants, and the "
-        "analysis was repeated on the first recording of each participant. The repeatability of the sequence metrics between the "
-        "two recordings of a participant, made in one sitting, was summarised by the intraclass correlation (one-way random "
-        "effects, single measurement).")
+        "In the confirmation session every parameter was left unchanged. Only the interval logged by the operator was "
+        "analysed, because the stored files continued after the log was stopped (Supporting Information S9). Before we "
+        "computed the first two analyses of section 2.4 on the session, we wrote down the hypotheses, parameters and decision "
+        "rules and committed them, with the code, to the project's version-control repository (commit 1c6582e, 2 December "
+        "2026, 18:58 CET; Supporting Information S5). "
+        "The primary hypotheses were H1 and H2. H1 states that the interval containing the signal is longer, relative to the "
+        "median, than the other intervals. H2 states that, at the start of the pauses inside a bout, the "
+        f"masseter envelope {cl} s after the last chewing peak is higher when the pause contains a signal. The secondary "
+        "hypothesis, H3, states that the first cycle after the signal is weaker than the other cycles. Each hypothesis was "
+        "tested once, one-sided, across participants (Wilcoxon signed-rank test, α=0.05). We also report the Holm adjustment "
+        "for the two primary tests. Before the tests were written down, we had already analysed the session with the "
+        "parameters of the cohort: the concordance of the bout ends and of the PSEs with the signals, the repeatability of "
+        "the sequence metrics and the co-activation of the two channels. We had also inspected its traces and computed the "
+        "envelopes around its signals. These analyses are therefore not part of the pre-specified test. The intraclass correlation (one-way "
+        "random effects, single measurement) summarised the repeatability of the sequence metrics between the two recordings "
+        "of a participant, made in one sitting.")
     h(doc, "2.6 Submental channel", 2)
     para_cited(doc,
-        "The submental channel was examined in two ways (Supporting Information S5-S13). First, the laboratory's detector of "
-        "phase-end submental events (PSEs), candidate peaks of the submental envelope retained inside a bout-end window and "
-        "passing duration, amplitude, smoothness and masseter-context criteria that are fixed constants of the laboratory's "
-        "script (Figure 1b), was scored like the pauses, together with its stages and with simpler amplitude rules; at each bout "
-        "end we asked whether a PSE in the window raised the probability of a mark (Fisher's exact test and a generalised "
-        "estimating equation clustered by participant). Second, the co-activation of the two channels inside the bouts was "
-        "measured by their coherence and lag at the chewing frequency and by the cycle-by-cycle coupling of their amplitudes. "
-        "PSE morphology and the coupling of chewing and submental intensities are in Supporting Information S14.")
+        "The submental channel was a secondary measure (Supporting Information S10-S18). The coherence and lag of the two "
+        "channels at the chewing frequency measured their co-activation inside the bouts. The laboratory's detector of "
+        "phase-end submental events (PSEs) selects candidate peaks of the submental envelope after a bout end with fixed "
+        "criteria of duration, amplitude, smoothness and masseter context (Figure 1b). We scored the PSEs against the signals "
+        "like the bout ends. At each bout end we tested whether a PSE raised the probability of a signal (Fisher's exact test "
+        "and a generalised estimating equation clustered by participant). We also compared the shape of the submental "
+        "bursts, defined as peaks of the submental envelope: bursts after a bout end with a signal up to 3 s later, bursts "
+        "after a bout end without a signal and chewing bursts, and the largest burst around signals during chewing against "
+        "the largest burst around random times of chewing. The features were the amplitude, duration, half-width, rise "
+        "and decay times, symmetry, area and number of sub-peaks of the burst and the masseter activity during it. A logistic "
+        "model, cross-validated by participant, gave the area under the ROC curve (AUC) of each comparison (exploratory; "
+        "Supporting Information S19).")
     h(doc, "2.7 Statistics", 2)
     para_cited(doc,
-        "Descriptives are median [interquartile range, IQR], correlations Spearman ρ and intervals 95% confidence "
-        "intervals (CI). Analyses used Python 3.9 with fixed seeds; all "
-        f"values were produced by the public pipeline ({CODE_URL}) and checked automatically against its tables.")
+        "Participants were the units of inference. Each participant contributed the median of their events for the cycle "
+        "profile and the mean of their traces for the envelopes, and the two recordings of a participant in the "
+        "confirmation session were pooled. Paired comparisons used the Wilcoxon "
+        "signed-rank test, two-sided in the cohort and one-sided for the pre-specified tests. Descriptive statistics are "
+        "median [interquartile range, IQR], correlations are Spearman ρ, and intervals are 95% confidence intervals (CI) from "
+        "participant bootstrap. The analyses of the cohort were exploratory, and their p values are not corrected for "
+        f"multiple comparisons. Analyses used Python 3.9 with fixed seeds. The public pipeline ({CODE_URL}) produced all "
+        "values and checked them automatically against its tables.")
+    # Journal of Oral Rehabilitation, author guidelines: the use of AI tools "must be described transparently and in detail
+    # in the Methods section"
+    h(doc, "2.8 Use of generative artificial intelligence", 2)
+    para_cited(doc, AI_STATEMENT)
 
     # ---------- 3 Results ----------
     h(doc, "3. Results", 1)
-    h(doc, "3.1 Cohort, chewing cycles and signalled swallows", 2)
+    h(doc, "3.1 Participants and masticatory sequence", 2)
     para_cited(doc,
         f"The cohort comprised {N['n_cohort']} adults ({N['women']} women, {N['men']} men; median age {N['age_med']} years, range "
-        f"{N['age_min']}-{N['age_max']}); {N['n_dent']} wore dentures, {N['n_occl']} reported missing teeth or occlusion problems and "
-        f"{N['n_right']} chewed mainly on the right (Table 1). Recordings contained {N['bouts']} masticatory bouts of {N['bout_dur']} s with "
-        f"{N['cyc_per_bout']} chewing cycles each, {N['cyc_n']} cycles in total at {N['chew_freq']} Hz; the cycle rate matched the "
-        f"spectral peak of the envelope ({N['welch_med']} Hz, ρ={N['cyc_welch_rho']}) and was stable to the detector parameters "
-        f"(ρ≥{N['cycsens_min']}), whereas the run-based count of our earlier pipeline merged a median of {N['leg_ratio']} cycles "
-        f"into one (Supporting Information S3). "
-        f"The participants signalled {N['pe_marks']} swallows ({N['marks_per_min']} per minute, {N['pe_marks_per_end']} per bout end), "
-        f"one every {N['cyc_per_mark']} chewing cycles.")
-    _queue_table(N, cohort_table(N), ["Characteristic", "Median [IQR] or n (%)", "n"], "Table 1.",
-                 "Cohort, oral status and masticatory sequence.",
-                 "IQR, interquartile range; a.u., uncalibrated arbitrary units; n, participants with "
-                 "the variable available. Oral status and swallowing difficulty were self-reported. Recording duration is "
-                 "median [range]. Chewing cycles are masseter-envelope peaks; burst duration is measured between the 10% points of "
-                 "each cycle. Signalled swallows (marks) undercount the swallows, so the cycles per signalled swallow overestimate "
-                 "the cycles per swallow. The run-based counts of the earlier pipeline and the descriptors of the phase-end "
-                 "submental events are in Supporting Information S3 and S14.")
-    h(doc, "3.2 Chewing pauses and the signalled swallows", 2)
+        f"{N['age_min']}-{N['age_max']}). Of these, {N['n_dent']} wore dentures, {N['n_occl']} reported missing teeth or "
+        f"occlusion problems and {N['n_right']} chewed mainly on the right (Table 1). Each recording held {N['bouts']} "
+        f"masticatory bouts of {N['bout_dur']} s with {N['cyc_per_bout']} chewing cycles, {N['cyc_n']} cycles in all at "
+        f"{N['chew_freq']} Hz. The cycle rate matched the spectral peak of the envelope ({N['welch_med']} Hz, "
+        f"ρ={N['cyc_welch_rho']}) and was stable to the detector parameters (ρ≥{N['cycsens_min']}). The run-based count of our "
+        f"earlier pipeline merged a median of {N['leg_ratio']} cycles into one (Supporting Information S3). The participants "
+        f"signalled {N['pe_marks']} swallows ({N['marks_per_min']} per minute), one every {N['cyc_per_mark']} chewing cycles. "
+        "The participants of the confirmation session were younger than the cohort and chewed and signalled at similar "
+        "rates (Table 1).")
+    _queue_table(N, cohort_table(N), ["Characteristic", "Cohort, median [IQR] or n (%)", "n",
+                                      f"Confirmation session (n={N['cs_n']}), median [IQR]"], "Table 1.",
+                 "Participants, oral status and masticatory sequence in the cohort and in the confirmation session.",
+                 "IQR, interquartile range; n, participants of the cohort with the variable available; -, not available for the "
+                 "confirmation session, whose age and gender come from the study register. Oral status and swallowing "
+                 "difficulty were self-reported. Confirmation session: one value "
+                 "per participant, the median of the participant's recordings within the interval logged by the operator; "
+                 "recording duration is median [range] over recordings in both samples. Chewing cycles are masseter-envelope "
+                 "peaks. The signals undercount the swallows, so the cycles per signalled swallow overestimate the cycles per "
+                 "swallow.")
+    h(doc, "3.2 Where the signals fell", 2)
     para_cited(doc,
-        f"Of the marks, {N['pe_inbout']}% fell during ongoing chewing, {N['pe_inwin']}% inside a bout-end window (the windows covered "
-        f"{N['pe_win_time']}% of the recording time) and {N['pe_elsewhere']}% elsewhere (Figure 2a). "
-        f"Inside the bouts, chewing slowed around the marks: from 1 s before to 2 s after a mark the rate was {N['rg_dip_m']} cycles "
-        f"per second against {N['rg_dip_r']} around random times in the same bouts (ratio {N['rg_dip_ratio']}, 95% CI "
-        f"{N['rg_dip_lo']}-{N['rg_dip_hi']}; lower in {N['rg_dip_subj']}% of {N['rg_prof_subj']} participants, {P(N['rg_dip_p'])}; "
-        f"Figure 2d). The in-window marks followed the bout "
-        f"end by {N['pe_off_med']} s (median; IQR {N['pe_off_q1']} to {N['pe_off_q3']} s; {N['pe_le0']}% at or before the bout end), and "
-        f"{N['pe_ends_mark']}% of the {N['pe_ends']} bout ends had a mark in their window. The bout-end marker had a mark within 3 s in {N['pc_boutend_3_prec']}% of cases against {N['pc_boutend_3_null']}% by chance "
-        f"(×{N['pc_boutend_3_enr']}, {P(N['pc_boutend_3_p'])}) and within 10 s in {N['pc_boutend_10_prec']}% against "
-        f"{N['pc_boutend_10_null']}% (×{N['pc_boutend_10_enr']}), recovering {N['pc_boutend_3_rec']}% and {N['pc_boutend_10_rec']}% of all "
-        f"marks (Figure 2b-c, Table 2). The {N['rg_ngaps']} rhythm gaps ({N['rg_per_min']} per minute of chewing, in {N['rg_subj']} participants; median "
-        f"{N['rg_gap_s']} s) had a mark within 3 s in {N['rg_gaps_3_prec']}% of cases against {N['rg_gaps_3_null']}% by chance "
-        f"(×{N['rg_gaps_3_enr']}, {P(N['rg_gaps_3_p'])}) and recovered {N['rg_gaps_3_rec']}% of the marks; with the bout ends they "
-        f"recovered {N['rg_boutend_gaps_3_rec']}% against {N['rg_boutend_gaps_3_nullrec']}% by chance. The enrichment of the bout "
-        f"ends was ×{N['pe_eat_boutend_3_enr']} against the eating-period null, "
-        f"×{N['pause_enr_lo']}-{N['pause_enr_hi']} with pauses of 2-4 s and ×{N['sub_be_lo']}-{N['sub_be_hi']} within every "
-        f"questionnaire subgroup (all p≤{N['sub_be_pmax']}), including denture wearers and right-side chewers "
-        f"(Supporting Information S16); that of the gaps was ×{N['rg_eat_gaps_3_enr']} against the eating-period null, "
-        f"×{N['rg_sens_lo']}-{N['rg_sens_hi']} for "
-        f"thresholds of 1.5-3 times the median interval and ×{N['sub_gap_lo']}-{N['sub_gap_hi']} within the subgroups.")
-    h(doc, "3.3 Confirmation session", 2)
-    CSK = N["CSK"]; kg = CSK[(CSK.tol_s == 3.0) & (CSK.detector == "gaps")]; k_ns = kg[kg.p_value >= 0.05]
-    k_txt = ("" if not len(k_ns) else
-             "; with gap thresholds of " + " and ".join(f"{v:g}" for v in k_ns.k) + " times the median interval the gaps alone "
-             "were not above chance")
+        f"Two thirds of the signals ({N['pe_inbout']}%) fell during chewing (an example in Figure 2a). Another "
+        f"{N['pe_inwin']}% fell in the window from 1 s before to 8 s after the end of a bout, and {N['pe_elsewhere']}% fell "
+        f"elsewhere (Figure 2b, Table 2). These windows covered {N['pe_win_time']}% of the recording time. The signals near a "
+        f"bout end followed it by {N['pe_off_med']} s (median; IQR {N['pe_off_q1']} to {N['pe_off_q3']} s; {N['pe_le0']}% at or "
+        "before it). This delay includes the hand raise and its logging. Of the bout ends, "
+        f"{N['pc_boutend_3_prec']}% had a signal within 3 s before or after them, against {N['pc_boutend_3_null']}% expected by "
+        f"chance (×{N['pc_boutend_3_enr']}, "
+        f"{P(N['pc_boutend_3_p'])}). The result held in every oral-health subgroup, including denture wearers "
+        f"(×{N['sub_be_lo']}-{N['sub_be_hi']}, all p≤{N['sub_be_pmax']}; Supporting Information S6, S8).")
+    h(doc, "3.3 The chewing cycles around a signal", 2)
     para_cited(doc,
-        f"In the confirmation session ({N['cs_n']} participants, {N['cs_rec']} recordings, {N['cs_marks']} marks; Figure 3) a bout end had a "
-        f"mark within 3 s in {N['cs_boutend_3_prec']}% of cases against {N['cs_boutend_3_null']}% by chance "
-        f"(×{N['cs_boutend_3_enr']}; 95% CI {N['cs_boutend_enr_lo']}-{N['cs_boutend_enr_hi']}), above chance in "
-        + (f"all {N['cs_be_part']} participants" if all_part else f"{N['cs_be_above']} of {N['cs_be_part']} participants")
-        + f"; the enrichment was ×{N['cs_first_enr']} on the first recordings alone and ×{N['cs_second_enr']} on the "
-        f"{_word(N['cs_second_rec'])} second recordings ({P(N['cs_second_p'])}). Rhythm gaps had a mark within 3 s in {N['cs_gaps_3_prec']}% "
-        f"against {N['cs_gaps_3_null']}% (×{N['cs_gaps_3_enr']}; {N['cs_gaps_enr_lo']}-{N['cs_gaps_enr_hi']}), and bout ends and gaps "
-        f"together recovered {N['cs_boutend_gaps_3_rec']}% of the marks ({N['cs_boutend_gaps_rec_lo']}-{N['cs_boutend_gaps_rec_hi']}%) "
-        f"against {N['cs_boutend_gaps_3_nullrec']}% by chance (Table 2). The enrichment of the bout ends was "
-        f"×{N['cs_pause_lo']}-{N['cs_pause_hi']} with pauses of 2-4 s{k_txt} (Supporting Information S17).")
-    h(doc, "3.4 Chewing cycles per swallow", 2)
+        f"In {N['sr_iv0_n']} participants, {N['sr_iv0_ev']} signals fell inside a bout with at least {_word(K)} cycles of the "
+        f"same bout on either side. The interval that contained the signal lasted {N['sr_iv0']} times the recording's median "
+        f"interval. The other intervals of the recording lasted {N['sr_iv0_ref']} times the median. The containing interval "
+        f"was longer in {N['sr_iv0_dir']} of the {N['sr_iv0_n']} participants ({P(N['sr_iv0_p'])}; Figure 2c, Table 2). A "
+        "reference of intervals drawn as random times favours long intervals. Against this reference, the containing interval "
+        f"was still longer ({N['sr_iv0']} against {N['sr_iv0t_ref']}; longer in {N['sr_iv0t_dir']} participants). With "
+        "cycles detected at a prominence of 10%, which also counts weak peaks, the containing interval lasted "
+        f"{N['sr_low_iv0']} times the median, against {N['sr_low_iv0_ref']}, and was longer in {N['sr_low_dir']} of "
+        f"{N['sr_low_n']} participants (Supporting Information S5). Part of the lengthening therefore depends on the "
+        "detection threshold. Chewing "
+        f"slowed before the signal and returned to its rate after it. The interval before the signal lasted {N['sr_ivm1']} "
+        f"times the median (longer in {N['sr_ivm1_dir']} participants), and the interval after it lasted {N['sr_ivp1']} times "
+        f"the median ({N['sr_ivp1_dir']} participants). The strength of the cycles also changed (Figure 2d). The last two "
+        f"cycles before the signal reached {N['sr_pkm2']} and {N['sr_pkm1']} of the median cycle peak, against "
+        f"{N['sr_pkm1_ref']} for the other cycles. The first cycle after the signal reached {N['sr_pkp1']}, against "
+        f"{N['sr_pkp1_ref']}, and was weaker in {N['sr_pkp1_dir']} of {N['sr_pkp1_n']} participants ({P(N['sr_pkp1_p'])}). "
+        f"Strength recovered by the {_ord(N['sr_amp_recovery'])} cycle. A weaker cycle, however, followed any long interval. "
+        f"Its peak was {N['np_norm']} of the median after intervals of 0.8-1.2 times the median, {N['np_23']} after intervals "
+        f"of 2-3 times and {N['np_35']} after intervals of 3-5 times. Among intervals of 2-5 times the median, the cycle after "
+        f"an interval with a signal was not clearly weaker than after one without a signal ({N['li_sig']} against "
+        f"{N['li_nosig']}; {N['li_n']} participants, {P(N['li_p'])}), although the intervals with a signal were longer "
+        f"({N['li_len_sig']} against {N['li_len_nosig']} times the median). Between 2 and 3.5 times the median, where the "
+        f"lengths were closer ({N['li2_len_sig']} against {N['li2_len_nosig']}), the cycle after a signal was weaker "
+        f"({N['li2_sig']} against {N['li2_nosig']}; {N['li2_weaker']} of {N['li2_n']} participants, {P(N['li2_p'])}). "
+        "At the start of the pauses inside the bouts, the "
+        f"masseter envelope {cl} s after the last chewing peak was higher when the pause contained a signal ({N['sr_close']} "
+        f"against {N['sr_close_ref']} of the bout's 95th percentile; {N['sr_close_dir']} of the {N['sr_close_n']} participants "
+        f"with both kinds of pause, {P(N['sr_close_p'])}; Figure 2e). The submental envelope showed the same difference "
+        f"({N['sr_dclose']} against {N['sr_dclose_ref']}). In averages aligned to the signals, neither channel showed a "
+        "separate burst. Within "
+        f"{SRM.ML_CORE:g} s of a signal, both envelopes were lower than at random times of the meal (masseter {N['sr_a3m']} "
+        f"against {N['sr_a3m_ref']}, submental {N['sr_a3d']} against {N['sr_a3d_ref']}; lower in {_both(N, 'sr')}; "
+        "Supporting Information S5). Intervals longer than twice the median inside the bouts had a signal within 3 s more "
+        f"often than chance ({N['rg_gaps_3_prec']}% against {N['rg_gaps_3_null']}%; Supporting "
+        "Information S7).")
+    h(doc, "3.4 The confirmation session", 2)
     para_cited(doc,
-        f"Table 3 gives the sequence metrics in the two samples and their repeatability in the {_word(N['cs_rep_n'])} participants "
-        f"recorded twice. Between the two recordings the chewing cycles per signalled swallow differed by {N['cs_rep_mad']}% "
-        f"(median) and had an intraclass correlation of {N['cs_rep_icc']} (95% CI {N['cs_rep_lo']}-{N['cs_rep_hi']}), against "
-        f"{N['cs_rep_cpb_icc']} for the cycles per bout and {N['cs_rep_bd_icc']} for the bout duration, which depend on the 3-s "
-        f"pause. The cycles per bout, which need no signal, followed the cycles per signalled swallow only in part "
-        f"(ρ={N['cpb_cpm_rho']} in the cohort, {N['cs_cpb_cpm_rho']} in the confirmation session). In the cohort denture wearers "
-        + ("tended to chew" if float(N["dent_cpb_p"].lstrip("<>")) >= 0.05 else "chewed")
-        + f" more cycles per bout ({N['dent_cpb_y']} against {N['dent_cpb_n']}), "
-        + ("a difference that was not significant" if float(N["dent_cpb_p"].lstrip("<>")) >= 0.05
-           else ("a difference that did not survive adjustment for their older age" if float(N["dent_cpb_padj"].lstrip("<>")) >= 0.05
-                 else "a difference that held after adjustment for their older age"))
-        + ("; the cycles per signalled swallow did not differ by dental status or swallowing difficulty "
-           f"(all p>{N['cpm_dental_minp']}; dentures {N['cpm_dental_prosthesis_y']} against {N['cpm_dental_prosthesis_n']})"
-           if not N["cpm_dental_sig"] else
-           "; the cycles per signalled swallow differed in at least one comparison by dental status or swallowing difficulty")
-        + " (Supporting Information S16).")
-    h(doc, "3.5 The submental channel", 2)
+        f"In the confirmation session ({N['cs_n']} participants, {N['cs_rec']} recordings, {N['cs_marks']} signalled swallows; "
+        f"Figure 3, Table 2), {N['cs_inbout']}% of the signals fell during chewing and {N['cs_inwin']}% near a bout end, "
+        f"{N['cs_off_med']} s after it (median), later than in the cohort ({N['pe_off_med']} s). "
+        f"{_word(N['srs_iv0_n']).capitalize()} participants had signals inside a bout "
+        f"with {_word(K)} cycles of the same bout on either side ({N['srs_iv0_ev']} signals). "
+        f"{_word(N['srs_close_n']).capitalize()} participants had pauses both with and without a signal ({N['srs_close_ev']} "
+        "pauses with a signal). H1 met the pre-specified criterion but did not survive the adjustment for two tests. The "
+        f"interval containing the signal lasted {N['srs_iv0']} times the median, against {N['srs_iv0_ref']}, and was longer in "
+        f"{N['srs_iv0_dir']} of {N['srs_iv0_n']} participants (one-sided {P(N['srs_iv0_p1'])}; Holm {P(N['srs_iv0_holm'])}; "
+        f"Figure 3a). The third interval after the signal was also long ({N['srs_ivp3']} against {N['srs_ivp3_ref']}, longer in "
+        f"{N['srs_ivp3_dir']} of {N['srs_ivp3_n']} participants; Table S5a). H2 was not confirmed. The masseter envelope {cl} s after the last chewing peak was {N['srs_close']} at "
+        f"the start of pauses with a signal and {N['srs_close_ref']} at the start of pauses without one, higher in "
+        f"{N['srs_close_dir']} of {N['srs_close_n']} participants ({P(N['srs_close_p1'])}; Figure 3b). H3 was confirmed. The "
+        f"first cycle after the signal reached {N['srs_pkp1']} of the median cycle peak, against {N['srs_pkp1_ref']}, and was "
+        f"weaker in {N['srs_pkp1_dir']} of {N['srs_pkp1_n']} participants ({P(N['srs_pkp1_p1'])}; Figure 3c). With the "
+        f"parameters of the cohort, {N['cs_boutend_3_prec']}% of the bout ends had a signal within 3 s, against "
+        f"{N['cs_boutend_3_null']}% by chance (×{N['cs_boutend_3_enr']}; 95% CI {N['cs_boutend_enr_lo']}-{N['cs_boutend_enr_hi']}), "
+        f"and each of the {N['cs_be_part']} participants was above chance (Figure 3d). Within {SRM.ML_CORE:g} s of a signal, both envelopes were again lower than at random times (descriptive; "
+        f"lower in {_both(N, 'srs')}).")
+    h(doc, "3.5 Chewing cycles per swallow", 2)
     para_cited(doc,
-        f"Inside the bouts the submental envelope was locked to the masseter at zero lag (coherence {N['xt_coh']} at the chewing "
-        f"frequency; lag {N['xt_lag']} ms, within ±50 ms in {N['xt_lag50']}% of participants), with loosely coupled amplitudes "
-        f"(within-participant ρ={N['xt_r']}); the confirmation session gave the same picture (coherence {N['csx_coh']}, lag "
-        f"{N['csx_lag']} ms; Supporting Information S12, S17). The PSE detector had a mark within 3 s in {N['rg_pse_3_prec']}% of "
-        f"cases against {N['rg_pse_3_null']}% by chance (×{N['rg_pse_3_enr']}) in the cohort and in {N['cs_pse_3_prec']}% against "
-        f"{N['cs_pse_3_null']}% (×{N['cs_pse_3_enr']}) in the confirmation session, and recovered {N['rg_pse_3_rec']}% and "
-        f"{N['cs_pse_3_rec']}% of the marks, fewer than the bout ends on which it is gated (Table 2); no submental rule without the "
-        f"bout-end window exceeded ×{N['abl_nowin_max_enr']} (Supporting Information S8). At the bout ends a PSE in the window "
-        f"raised the probability of a mark from {N['tt_pse_p0']}% to {N['tt_pse_p1']}% in the cohort (Fisher {P(N['tt_pse_p'])}, "
-        f"clustered {P(N['tt_pse_gee_p'])}) and from {N['cst_pse_p0']}% to {N['cst_pse_p1']}% in the confirmation session "
-        f"({P(N['cst_pse_p'])} and {P(N['cst_pse_gee_p'])}).")
-    _queue_table(N, pause_table(N), ["Event set", "Events", "Events/min", "Precision proxy %", "Chance %", "Enrichment",
-                 "Marks recovered %"], "Table 2.",
-                 "Chewing pauses on the masseter channel and the two-channel PSE detector scored against the marks within 3 s, in "
-                 "the cohort and in the confirmation session.",
-                 _table2_footnote_jor(N))
-    _queue_table(N, sequence_table(N), ["Metric", f"Cohort (n={N['n_cohort']}), median [IQR]",
-                 f"Confirmation session (n={N['cs_n']}), median [IQR]", f"ICC (95% CI), n={N['cs_rep_n']}",
-                 "Median absolute difference, %"], "Table 3.",
-                 "Masticatory sequence metrics in the cohort and in the confirmation session, and their repeatability between the "
-                 "two recordings of the same participant.",
-                 "IQR, interquartile range; ICC, intraclass correlation (one-way random effects, single measurement) between the "
-                 f"first and second recording of the {_word(N['cs_rep_n'])} participants recorded twice, with its F-based 95% "
-                 "confidence interval (CI); the two recordings were made in succession in one sitting, so this is repeatability "
-                 "within a session. The median absolute difference is given as a percentage of the mean of the two recordings. "
-                 "Confirmation session: one value per participant, the median of the participant's recordings, within the logged "
-                 "interval. Signalled swallows (marks) undercount the swallows in the cohort.")
+        f"The participants of the cohort performed {N['cyc_per_mark']} chewing cycles per signalled swallow, and those of the "
+        f"confirmation session performed {N['cs_cyc_per_mark']} (Figure 4a). In the {_word(N['cs_rep_n'])} participants "
+        f"recorded twice, this number differed by a median of {N['cs_rep_mad']}% between the two recordings. Its intraclass "
+        f"correlation was {N['cs_rep_icc']} (95% CI {N['cs_rep_lo']}-{N['cs_rep_hi']}), against {N['cs_rep_cpb_icc']} for the "
+        f"cycles per bout and {N['cs_rep_bd_icc']} for the bout duration, although the three had similar rank correlations "
+        f"(Spearman {N['cs_rep_sp']}, {N['cs_rep_cpb_sp']} and {N['cs_rep_bd_sp']}; Figure 4b; Supporting Information S9). "
+        "Many swallows were not signalled, so these counts overestimate the cycles per swallow. The count "
+        f"did not differ by dental status or swallowing difficulty (all p>{N['cpm_dental_minp']}; dentures "
+        f"{N['cpm_dental_prosthesis_y']} against {N['cpm_dental_prosthesis_n']}). Denture wearers chewed more cycles per bout "
+        f"({N['dent_cpb_y']} against {N['dent_cpb_n']}; {P(N['dent_cpb_p'])}), but the difference did not survive adjustment "
+        f"for their older age ({P(N['dent_cpb_padj'])}; Supporting Information S8).")
+    h(doc, "3.6 The submental channel", 2)
+    para_cited(doc,
+        "Inside the bouts, the submental envelope followed every chewing cycle and was locked to the masseter at zero lag "
+        f"(coherence {N['xt_coh']} at the chewing frequency; lag {N['xt_lag']} ms, within ±50 ms in {N['xt_lag50']}% of "
+        f"participants). The confirmation session gave the same result (coherence {N['csx_coh']}, lag {N['csx_lag']} ms; "
+        f"Supporting Information S9, S10). Of the PSEs, {N['rg_pse_3_prec']}% had a signal within 3 s, against "
+        f"{N['rg_pse_3_null']}% by chance, in the cohort, and {N['cs_pse_3_prec']}% against {N['cs_pse_3_null']}% in the "
+        f"confirmation session. The PSEs recovered {N['rg_pse_3_rec']}% and {N['cs_pse_3_rec']}% of the signals, fewer "
+        f"than the bout ends on which the detector is gated ({N['pc_boutend_3_rec']}% and {N['cs_boutend_3_rec']}%). A PSE at a "
+        f"bout end raised the probability of a signalled swallow in both samples (from {N['tt_pse_p0']}% to {N['tt_pse_p1']}% "
+        f"and from {N['cst_pse_p0']}% to {N['cst_pse_p1']}%), but the effect did not survive clustering by participant in "
+        "either sample (Supporting Information S6, S9, S12-S18). Submental bursts after a bout end with a signal up to 3 s "
+        f"later were smaller than chewing bursts (median peak {N['bs_sw_peak']} against {N['bs_chew_peak']} of the bout's "
+        f"95th percentile) and occurred while the masseter was silent ({N['bs_sw_mas']} against {N['bs_chew_mas']}). A model "
+        f"separated them from all other bursts (AUC {N['bs_c1']}, 95% CI {N['bs_c1_lo']}-{N['bs_c1_hi']}), but not from bursts "
+        f"after a bout end without a signal (AUC {N['bs_c3']}, 95% CI {N['bs_c3_lo']}-{N['bs_c3_hi']}). During chewing, the "
+        "largest submental burst around a signal was smaller and broader than the largest burst around random times of "
+        f"chewing (AUC {N['bs_c4b']}, 95% CI {N['bs_c4b_lo']}-{N['bs_c4b_hi']}; Supporting Information S19).")
+    _queue_table(N, swallow_table(N), ["Measure", f"Cohort (n={N['n_cohort']})", f"Confirmation session (n={N['cs_n']})"],
+                 "Table 2.", "Signalled swallows in the chewing sequence: cohort and confirmation session.", _table2_footnote_i(N),
+                 group_rows=True)
 
     # ---------- 4 Discussion ----------
+    _before_discussion = _WORDS["main"]
     h(doc, "4. Discussion", 1)
     para_cited(doc,
-        "Pauses of the chewing rhythm marked most of the swallows signalled during eating. The end of a masticatory bout had a "
-        f"signalled swallow within 3 s {_times(N['pc_boutend_3_enr'])} as often as chance, "
-        + ("in every subgroup examined" if N["sub_all_sig"] else "in most subgroups examined")
-        + ((" and again, with parameters unchanged, in a separate session"
-            + (", in every one of its participants" if all_part else "")) if cs_ok else "")
-        + "; the shorter gaps inside the bouts coincided with the swallows signalled while chewing continued, and the two kinds "
-        f"of pause together accounted for {N['rg_boutend_gaps_3_rec']}% and {N['cs_boutend_gaps_3_rec']}% of the marks in the two "
-        f"samples, against {N['rg_boutend_gaps_3_nullrec']}% and {N['cs_boutend_gaps_3_nullrec']}% expected by chance. Because "
-        "participants often omitted the signal, the precision figures are lower bounds.")
+        "In averages aligned to the signals, the masseter channel showed no separate event at the swallow. Instead, the "
+        "chewing rhythm changed around it. When a participant signalled a swallow during chewing, the interval containing the "
+        f"signal lasted about two and a half times a typical interval, or {N['sr_low_iv0_1']} times with a more sensitive "
+        "cycle detector. The neighbouring intervals were slightly longer, and the last cycles before the signal were weaker. The "
+        "cycle after the long interval was weaker, but a weaker cycle followed any long interval, with or without a signal. "
+        f"Signals fell near bout ends {_times(N['pc_boutend_3_enr'])} as often as chance, mostly about a second after the last "
+        "cycle. In the confirmation session, with tests specified in advance, the weaker next cycle was confirmed, the longer "
+        "interval met the pre-specified criterion but did not survive the adjustment for two tests, and the higher masseter "
+        "activity at the start of the pause was not confirmed. In every participant of the session, signals fell near bout "
+        "ends more often than chance.")
     para_cited(doc,
-        f"This is what the process model of feeding predicts for solid food{cite('hiiemae1999,palmer1992')}: most signalled "
-        f"swallows ({N['pe_inbout']}%) occurred while chewing continued, and a swallow starts in the intercuspal phase of a "
-        f"masticatory cycle{cite('palmer1992')}, with the jaw held closed{cite('matsuo2008')}, so it prolongs that cycle; the "
-        f"chewing rate fell by {dip_pct}% around the marks, and the terminal swallow followed the last cycle of a bout by about a "
-        "second, a lag that includes the hand raise and its logging. The alternative, that raising a hand interrupts chewing, "
-        "cannot be excluded with a signalled reference: pauses also occurred without a signal, so the gesture is not their only "
-        "source, but only a protocol without signalling and with an instrumental swallow reference can tell the two apart.")
+        "These findings agree with the physiology of feeding. Distinct brainstem networks generate mastication and "
+        "swallowing. A masticatory central pattern generator produces the chewing rhythm, and oral sensory feedback adjusts "
+        f"its output in every cycle{cite('lund1991')}. A swallowing network, triggered by sensory input from the "
+        f"bolus{cite('steele2010')}, produces a stereotyped sequence coordinated with mastication and "
+        f"breathing{cite('matsuo2008,jean2001')}. In the process model, chewed food moves into the oropharynx during chewing and "
+        f"can accumulate there for several seconds before the swallow starts{cite('hiiemae1999,saitoh2007')}. The swallow "
+        "begins in the intercuspal phase of a masticatory cycle, with the jaw closed, and prolongs that "
+        f"cycle{cite('palmer1992,matsuo2008')}. In our data, the interval containing the signal exceeded a typical interval by "
+        f"about {N['sr_extra_s']} s, or {N['sr_low_extra_s']} s with the more sensitive detector. This duration is of the order of "
+        f"the pharyngeal swallow{cite('dodds1990')}. The higher masseter activity at the start of the pauses with a signal is "
+        "consistent with a jaw held in occlusion at the start "
+        "of the swallow. The confirmation session did not reproduce this finding, so it remains provisional. The slower and "
+        "weaker cycles before the signal are consistent with the gathering of the bolus before "
+        f"swallowing{cite('hiiemae1999,mishellany2006')}.")
     para_cited(doc,
-        "Dietary monitors detect swallows with microphones, accelerometers or bioimpedance electrodes on the "
-        f"neck{cite('sazonov2008,schultheiss2014,dudik2015,amft2008')}; the pauses give part of that information from the "
-        "jaw-elevator signal alone. "
-        "For oral rehabilitation the consequence is that a single masseter channel gives, besides the chewing cycles, the timing "
-        "of most swallows of an eating episode, and with it the masticatory sequence: bouts, cycles per bout, chewing frequency "
-        f"and the number of chewing cycles per swallow, which is related to the swallowing threshold{cite('vanderbilt2011,pereira2016')} "
-        f"and through it to eating rate, satiation and postprandial metabolism{cite('robinson2014,zhu2013,riente2024')}. With the "
-        "participant's signal that number was counted automatically and was reproducible between successive recordings; without "
-        "it the pauses give the timing of most swallows but not yet their number, and the bout-based metrics were less "
-        "reproducible. "
-        + ("Neither quantity separated the participants by dental status here once age was taken into account, so whether they "
-           "discriminate clinical states remains to be tested in clinical samples."
-           if (not N["cpm_dental_sig"]) and float(N["dent_cpb_padj"].lstrip("<>")) >= 0.05
-           else "Whether these quantities discriminate clinical states remains to be tested in clinical samples."))
+        "The cycle after a long interval was weaker whether or not the interval contained a signal, and the longer the "
+        "interval, the weaker the cycle. The weaker restart is therefore largely a property of pauses in chewing. In a "
+        "narrower range of lengths it was weaker with a signal than without one, so the swallow may add to it, but this "
+        "comparison was exploratory. Some long intervals without a signal may also contain unsignalled swallows. Two "
+        "mechanisms, not mutually exclusive, could explain it. The first is peripheral. Periodontal and muscle-spindle feedback "
+        f"from the food between the teeth reinforces the activity of the jaw closers in each cycle{cite('lund1991')}, and "
+        f"chewing adapts to the properties of the food{cite('woda2006')}. After a pause, the first closing stroke may meet less "
+        "food, or food that the tongue has moved, and recruit less masseter activity. The second is central. The masticatory "
+        "pattern generator may restart with a submaximal cycle after any interruption. Recordings with jaw tracking and an "
+        "instrumental swallow reference could separate the two.")
     para_cited(doc,
-        "A submental channel added little. During chewing it was locked to the masseter at zero lag, the signature of in-phase "
-        f"co-contraction of the floor-of-mouth and tongue muscles{cite('matsuo2008,palmerpm1999')} or of volume-conducted "
-        f"crosstalk{cite('winter1994')}, which this set-up cannot separate (Supporting Information S12); either way no amplitude "
-        "rule separated swallows from chewing, and the sensitivities above 90% of submental detectors on command "
-        f"swallows{cite('constantinescu2018,schultheiss2014,mercado2025')} do not transfer to eating{cite('amft2008')}. The PSE "
-        f"detector recovered fewer marks than the bout ends, and {_pse_both_samples(N)}.")
+        f"The signals near the end of a bout are consistent with the terminal swallow that clears the mouth{cite('okada2007')}. Participants "
+        "signalled them about a second after the last cycle, and this delay includes the hand raise. On the masseter channel, "
+        "the end of a bout probably marks the moment when the bolus is ready to swallow. The number of chewing cycles before "
+        "this moment is the swallowing threshold of prosthodontic research. Healthy subjects adapt it to food hardness and to "
+        "individual factors such as age and dentition, and they swallow the bolus when its particle size and cohesion reach a "
+        f"threshold{cite('prinz1995,peyron2004,mishellany2006,woda2006')}. The swallowing threshold has characterised "
+        "masticatory function in dentate subjects and in denture wearers, whose masticatory performance is "
+        f"lower{cite('fontijn2000,fontijn2004,vanderbilt2011')}. The chewing cycles per signalled swallow in this study may "
+        "relate to the swallowing threshold. The cycles were counted automatically over a whole food sample, not for a single "
+        "test portion, while the swallows were signalled by hand. The count was almost identical between the two recordings "
+        f"of the participants recorded twice, in agreement with the reproducibility of individual chewing "
+        f"behaviour{cite('lassauzay2000')}. The counts are upper bounds, because many "
+        "swallows were not signalled. They did not differ by self-reported dental status. This study used a single brittle "
+        "food and self-reported status and was not powered for subgroups, so this null result does not show that dentition "
+        "has no effect. The amount of chewing per swallow is linked to eating rate, satiation and postprandial "
+        f"metabolism{cite('zhu2013,robinson2014,pereira2016,riente2024')}, so a measure taken while eating may also serve "
+        "nutrition research.")
     para_cited(doc,
-        "Counting chewing cycles as envelope peaks also corrected our earlier pipeline: chewing time, work and work rate integrate "
-        f"the envelope and are unaffected, so the earlier findings that rest on them{cite('riente2024,riente2025')} stand, whereas "
-        "number of chews and cycle time should be re-derived with the peak-based count (Supporting Information S3).")
+        f"Automatic monitoring of swallowing has used sensors on the neck, such as microphones and accelerometers{cite('dudik2015')}, "
+        f"bioimpedance combined with EMG{cite('schultheiss2014')} and submental EMG{cite('constantinescu2018,mercado2025')}. "
+        "These sensors reach high sensitivities on command swallows but perform worse during eating, when mastication also "
+        f"activates the same muscles{cite('amft2008')}. EMG of the jaw elevators{cite('castroflorio2008,po2011')} and wearable "
+        f"strain or piezoelectric sensors{cite('sazonov2008,farooq2017')} track chewing and divide it into bouts, and few "
+        f"devices record both behaviours{cite('inostroza2025')}. Our results show that a sensor placed for chewing also records "
+        "information on swallowing, namely the position of signalled swallows in the sequence, the lengthening of the chewing "
+        "interval and the number of cycles per signalled swallow. This information is coarse. It locates a swallow within seconds and does not count "
+        "swallows. A multimodal monitor could use it to restrict the search for swallows to these moments.")
     para_cited(doc,
-        "The reference is a swallow signalled by the participant and logged by one operator at 1-s resolution, without "
-        "blinding or repeat marking, and many swallows went unsignalled, so only concordance against chance, not accuracy, is "
-        "reported; the confirmation session shares this reference and its participants were few; the rhythm-gap rule was defined "
-        "on the cohort, and in the confirmation session its enrichment depended on the threshold; the single food, a dry rice "
-        "cake, leaves other textures and meals with talking and drinking untested; and only the left masseter was recorded. "
-        "Future work needs a synchronised instrumental reference such as videofluoroscopy or validated cervical "
-        f"sensing{cite('dudik2015')} in a protocol without signalling, several foods and clinical populations.")
+        "The submental channel did not detect the swallow. Surface EMG under the chin records the suprahyoid muscles, and "
+        f"their activity on command swallows is well described{cite('palmerpm1999,vaiman2004,crary2006,stepp2012')}. The same "
+        f"muscles open the jaw and position the tongue and hyoid in every masticatory cycle{cite('matsuo2008')}. During "
+        "chewing, the submental envelope was locked to the masseter at zero lag. Co-contraction or crosstalk from the "
+        f"masseter{cite('winter1994')} can produce this pattern. Our set-up cannot separate the two, because its modules "
+        "share a ground and deliver only a rectified envelope. Around the signals both envelopes decreased, and the "
+        "laboratory's detector of submental events after a bout end added little to the bout end itself. The shape of the "
+        "submental burst did not identify the swallow either. Bursts after a bout end differed from chewing bursts mainly "
+        "because the masseter was silent, and bursts with a signal had the same shape as those without one. "
+        "Some of the latter may be unsignalled swallows, and only an instrumental reference can tell. During chewing, the burst "
+        "before a signal was smaller and broader, in line with the slower and weaker cycles around the signal. A recording of the "
+        "raw signal, with a symmetric submental electrode pair, is needed to test whether this channel carries "
+        "swallow-specific information during eating.")
     para_cited(doc,
-        "In conclusion, the pauses of the chewing rhythm recorded by a single masseter sEMG channel, bout ends and rhythm gaps, "
-        "marked most of the swallows signalled during eating, in a cohort and in a confirmation session with unchanged "
-        "parameters, so a chewing monitor already carries swallow-timing information.")
+        "This study has limitations. The reference was a swallow signalled by the participant and logged with 1-s resolution "
+        "by a single operator. This reference is incomplete, so many swallows were missed and the counts per swallow are "
+        "upper bounds. It is also delayed, and signals and samples carry 1-s timestamps, so a signal is located only to "
+        "within about one chewing cycle. The hand raise itself might pause or weaken chewing, and because the hand rises "
+        "before the operator logs it, the gesture could contribute to all the changes around the signal. The size of the "
+        "lengthening depended on the detection threshold of the cycles: with a more sensitive detector, which also counts "
+        "weak peaks, it was smaller but still present. Only a protocol with an instrumental "
+        "reference and without signalling can separate these effects, for example videofluoroscopy, fibreoptic endoscopy or "
+        f"validated cervical sensing{cite('dudik2015')}. The confirmation session was small, and only "
+        f"{_word(N['srs_iv0_n'])} of its participants contributed to the cycle-level tests. Participants ate a single dry "
+        f"food, whereas chewing and swallowing vary with food consistency{cite('hiiemae1996')}. We recorded only the left "
+        "masseter. Amplitudes were uncalibrated, so we expressed every amplitude relative to the participant's own cycles. The "
+        "peak-based count of chewing cycles corrected the run-based count of our earlier studies. Chewing time and work rate "
+        f"in those studies integrate the envelope and are not affected{cite('riente2024,riente2025')}. The strengths of this "
+        f"study are a cohort of {N['n_cohort']} adults recorded with a standardised protocol, comparisons within each "
+        "participant, tests specified in advance for the confirmation session, and public code that regenerates every number "
+        "in the text.")
+    para_cited(doc,
+        "Future studies should time swallows instrumentally during chewing, with foods of different textures and in people "
+        "with impaired mastication or swallowing. In these people, piecemeal deglutition and residue change the relation "
+        f"between chewing and swallowing{cite('ertekin1996,baijens2016')}. If these studies confirm the pattern, a single "
+        "wearable sensor could follow the coordination of chewing and swallowing during meals.")
+    N["discussion_words"] = _WORDS["main"] - _before_discussion
+    h(doc, "5. Conclusion", 1)
+    para_cited(doc,
+        "Around signalled swallows, a single wearable masseter channel recorded a longer interval between two chewing cycles, "
+        "and signals clustered at the ends of chewing bouts. The cycle after a long interval was weaker whether or not a "
+        "swallow was signalled. The number of chewing cycles per signalled swallow was almost identical in participants "
+        "recorded twice. An instrumental swallow reference is needed to confirm the timing of these events.")
     return doc
 
 
@@ -943,37 +1195,94 @@ def coactivation_table(N):
 
 
 # ============================================================ tables
+def swallow_table(N):
+    """Table 2: the swallow in the chewing sequence, cohort and confirmation session (swallow_rhythm.py, phase_end.py,
+    confirmation.py)."""
+    def cmp(pre, key, p="two", extra=""):
+        s = f"{N[f'{pre}_{key}']} vs {N[f'{pre}_{key}_ref']} ({N[f'{pre}_{key}_dir']}/{N[f'{pre}_{key}_n']}"
+        if p == "two":
+            s += "; " + P(N[f"{pre}_{key}_p"])
+        elif p == "one":
+            s += "; " + P(N[f"{pre}_{key}_p1"])
+        return s + extra + ")"
+    rows = [("Where the signals fell", "", ""),
+            ("Signalled swallows, n (participants)", f"{N['pe_marks']} ({N['n_cohort']})", f"{N['cs_marks']} ({N['cs_n']})"),
+            ("During chewing, %", f"{N['pe_inbout']}", f"{N['cs_inbout']}"),
+            ("From 1 s before to 8 s after a bout end, %", f"{N['pe_inwin']}", f"{N['cs_inwin']}"),
+            ("Delay from the bout end, s, median [IQR]", f"{N['pe_off_med']} [{N['pe_off_q1']} to {N['pe_off_q3']}]",
+             f"{N['cs_off_med']} [{N['cs_off_q1']} to {N['cs_off_q3']}]"),
+            ("Signals during chewing: around the signal vs the other cycles of the recording", "", ""),
+            ("Interval containing the signal, × median interval", cmp("sr", "iv0"),
+             cmp("srs", "iv0", "one", f"; Holm {N['srs_iv0_holm']}; H1")),
+            ("Interval before it, × median interval", cmp("sr", "ivm1"), cmp("srs", "ivm1", None)),
+            ("Interval after it, × median interval", cmp("sr", "ivp1"), cmp("srs", "ivp1", None)),
+            ("Last cycle before the signal, × median cycle peak", cmp("sr", "pkm1"), cmp("srs", "pkm1", None)),
+            ("First cycle after the signal, × median cycle peak", cmp("sr", "pkp1"), cmp("srs", "pkp1", "one", "; H3")),
+            ("Masseter 0.1-0.3 s after the last chewing peak: pause with vs without a signal", cmp("sr", "close"),
+             cmp("srs", "close", "one", f"; Holm {N['srs_close_holm']}; H2")),
+            ("Signals near the end of a bout", "", ""),
+            ("Bout ends with a signal within 3 s, % (chance %; enrichment)",
+             f"{N['pc_boutend_3_prec']} ({N['pc_boutend_3_null']}; ×{N['pc_boutend_3_enr']})",
+             f"{N['cs_boutend_3_prec']} ({N['cs_boutend_3_null']}; ×{N['cs_boutend_3_enr']}); above chance in "
+             f"{N['cs_be_above']}/{N['cs_be_part']} participants"),
+            ("Amount of chewing", "", ""),
+            ("Chewing cycles per signalled swallow, median [IQR]", N["cyc_per_mark"],
+             f"{N['cs_cyc_per_mark']}; ICC {N['cs_rep_icc']} ({N['cs_rep_lo']}-{N['cs_rep_hi']}) between two recordings, "
+             f"n={N['cs_rep_n']}")]
+    return pd.DataFrame(rows, columns=["Measure", "Cohort", "Session"])
+
+
+def _table2_footnote_i(N):
+    return ("Signals: swallows signalled by the participant and logged by the operator. The percentages and the delay "
+            "pool all signals or bout ends of a sample. The other values are medians over participants of each "
+            "participant's median (intervals and cycles) or mean (envelopes). Intervals are divided by the median "
+            "inter-cycle interval of the recording and cycle peaks by its median cycle peak; the reference is the other "
+            "eligible intervals or cycles of the recording, and for the masseter at the start of the pause, the pauses of "
+            "2-5 times the median interval without a signal within 4 s (envelope divided by its 95th percentile "
+            "inside the bouts). In parentheses: participants in the direction of the effect / participants analysed, and the "
+            "Wilcoxon signed-rank p, two-sided in the cohort and one-sided for the pre-specified tests of the confirmation "
+            "session (H1 and H2 primary, with the Holm adjustment for the pair; H3 secondary); the other session rows are "
+            "descriptive. Bout ends: percentage with a signal within 3 s before or after them, with the chance level (mean of "
+            "1000 circular shifts of each recording's signals) and the enrichment (observed/chance). IQR, interquartile "
+            "range; ICC, intraclass correlation between two recordings of the same participant (one-way random effects, "
+            "single measurement). The signals undercount the swallows.")
+
+
 def cohort_table(N):
-    """Table 1; the n column gives the participants contributing to each row (STROBE item 14b)."""
-    demo, dvs, PSUB = N["demo"], N["dvs"], N["PSUB"]
+    """Table 1: the cohort (n column: participants contributing to each row, STROBE item 14b) and the confirmation
+    session (one value per participant, the median of the participant's recordings within the logged interval)."""
+    demo, PSUB, rec = N["demo"], N["PSUB"], N["CSREC"]
+    sp = rec.groupby("participant")[["n_bouts", "bout_dur_s", "cyc_n", "cycles_per_bout", "chew_freq_hz", "n_marks",
+                                     "marks_per_min", "cycles_per_mark"]].median()
+    lg = rec.logged_s
 
     def nn(x):
         return str(int(pd.to_numeric(x, errors="coerce").notna().sum()))
-    rows = [("Participants, n", str(len(demo)), str(len(demo))),
-            ("Gender (self-reported), women / men", f"{N['women']} / {N['men']}", str(N["women"] + N["men"])),
-            ("Age, years", _iqr(demo.age, 0), nn(demo.age)), ("Height, cm", N["height"], nn(demo.height_cm)),
-            ("Weight, kg", N["weight"], nn(demo.weight_kg)),
-            ("Body mass index, kg/m2", N["bmi"], nn(demo.bmi)), ("Body fat, %", N["fat"], nn(demo.fat_pct)),
-            ("Dentures, n (%)", f"{N['n_dent']} ({100 * N['n_dent'] / max(1, N['n_dent_ans']):.0f}%)", str(N["n_dent_ans"])),
-            ("Missing teeth or occlusion problem, n (%)", f"{N['n_occl']} ({100 * N['n_occl'] / max(1, N['n_occl_ans']):.0f}%)", str(N["n_occl_ans"])),
-            ("Preferred chewing side, right / left / both, n", f"{N['n_right']} / {N['n_left']} / {N['n_both']}", str(N["n_side"])),
-            _dysphagia_row(demo),
-            ("Recording duration, s", f"{N['dur_med']} [{N['dur_min']}-{N['dur_max']}] (median [range])", str(len(demo))),
-            ("Masticatory bouts per recording, n", N["bouts"], nn(demo.bout_n)),
-            ("Bout duration, s", N["bout_dur"], nn(demo.bout_dur_s)),
-            ("First bout duration (time to the first pause), s", N["first_bout"], nn(demo.first_bout_s)),
-            ("Chewing cycles per recording, n", N["cyc_n"], nn(demo.chew_n)),
-            ("Chewing cycles per bout, n", N["cyc_per_bout"], nn(demo.cycles_per_bout)),
-            ("Chewing cycles in the first bout, n", N["cyc_first_bout"], nn(demo.cycles_first_bout)),
-            ("Chewing frequency, Hz", N["chew_freq"], nn(demo.chew_freq_hz)),
-            ("Chewing burst duration (10% to 10%), s", N["cyc_dur"], nn(demo.chew_tcyc_s)),
-            ("Chewing time, s", N["chew_active"], nn(demo.chew_active_s)),
-            ("Chewing work rate, a.u.", N["chew_wr"], nn(demo.chew_work_rate)),
-            ("Signalled swallows (marks) per recording, n", _iqr(PSUB.n_marks, 0), nn(PSUB.n_marks)),
-            ("Signalled swallows per minute, n", N["marks_min_iqr"], nn(N["SEQC"].marks_per_min)),
-            ("Chewing cycles per signalled swallow, n", N["cyc_per_mark"], nn(N["SEQC"].cycles_per_mark)),
-            ("Bout ends followed by a mark, fraction", _iqr(PSUB.frac_bout_ends_with_mark, 2), nn(PSUB.frac_bout_ends_with_mark))]
-    return pd.DataFrame(rows, columns=["Characteristic", "Value", "n"])
+    na = "-"
+    dys = _dysphagia_row(demo)
+    rows = [("Participants, n", str(len(demo)), str(len(demo)), str(N["cs_n"])),
+            ("Recordings, n", str(len(demo)), str(len(demo)), f"{N['cs_rec']} ({N['cs_two']} participants recorded twice)"),
+            ("Gender (self-reported), women / men", f"{N['women']} / {N['men']}", str(N["women"] + N["men"]),
+             f"{N['cs_women']} / {N['cs_men']}"),
+            ("Age, years", _iqr(demo.age, 0), nn(demo.age), N["cs_age_iqr"]),
+            ("Body mass index, kg/m2", N["bmi"], nn(demo.bmi), na),
+            ("Body fat, %", N["fat"], nn(demo.fat_pct), na),
+            ("Dentures, n (%)", f"{N['n_dent']} ({100 * N['n_dent'] / max(1, N['n_dent_ans']):.0f}%)", str(N["n_dent_ans"]), na),
+            ("Missing teeth or occlusion problem, n (%)", f"{N['n_occl']} ({100 * N['n_occl'] / max(1, N['n_occl_ans']):.0f}%)",
+             str(N["n_occl_ans"]), na),
+            ("Preferred chewing side, right / left / both, n", f"{N['n_right']} / {N['n_left']} / {N['n_both']}", str(N["n_side"]), na),
+            (dys[0], dys[1], dys[2], na),
+            ("Recording duration, s, median [range]", f"{N['dur_med']} [{N['dur_min']}-{N['dur_max']}]", str(len(demo)),
+             f"{lg.median():.0f} [{lg.min():.0f}-{lg.max():.0f}]"),
+            ("Masticatory bouts per recording, n", N["bouts"], nn(demo.bout_n), _iqr(sp.n_bouts, 0)),
+            ("Bout duration, s", N["bout_dur"], nn(demo.bout_dur_s), _iqr(sp.bout_dur_s, 0)),
+            ("Chewing cycles per recording, n", N["cyc_n"], nn(demo.chew_n), _iqr(sp.cyc_n, 0)),
+            ("Chewing cycles per bout, n", N["cyc_per_bout"], nn(demo.cycles_per_bout), _iqr(sp.cycles_per_bout, 0)),
+            ("Chewing frequency, Hz", N["chew_freq"], nn(demo.chew_freq_hz), _iqr(sp.chew_freq_hz, 2)),
+            ("Signalled swallows per recording, n", _iqr(PSUB.n_marks, 0), nn(PSUB.n_marks), _iqr(sp.n_marks, 0)),
+            ("Signalled swallows per minute, n", N["marks_min_iqr"], nn(N["SEQC"].marks_per_min), _iqr(sp.marks_per_min, 1)),
+            ("Chewing cycles per signalled swallow, n", N["cyc_per_mark"], nn(N["SEQC"].cycles_per_mark), N["cs_cyc_per_mark"])]
+    return pd.DataFrame(rows, columns=["Characteristic", "Value", "n", "Session"])
 
 
 def _dysphagia_row(demo):
@@ -1036,55 +1345,319 @@ def _references(doc):
         p.add_run(_nd(_ama(REFS[k]))).font.size = Pt(9)
 
 
-def _queue_table(N, df, headers, label, title, footnote):
-    N.setdefault("_tables", []).append((df, headers, label, title, footnote))
+def _queue_table(N, df, headers, label, title, footnote, group_rows=False):
+    N.setdefault("_tables", []).append((df, headers, label, title, footnote, group_rows))
 
 
 def _tables_section(doc, N):
     h(doc, "Tables", 1)
-    for df, headers, label, title, footnote in N.get("_tables", []):
+    for df, headers, label, title, footnote, group_rows in N.get("_tables", []):
         p = doc.add_paragraph(); r = p.add_run(label + " "); r.bold = True; r.font.size = Pt(10)
         p.add_run(_nd(title)).font.size = Pt(10)
-        add_table(doc, df, headers, bold_first=True)
+        t = add_table(doc, df, headers, bold_first=not group_rows)
+        if group_rows:      # rows with only a first cell are group headings: bold italic; the others plain
+            for row in t.rows[1:]:
+                if all(not c.text.strip() for c in row.cells[1:]):
+                    for par in row.cells[0].paragraphs:
+                        for run in par.runs:
+                            run.bold = True; run.italic = True
         para(doc, footnote, italic=True, size=8.5)
 
 
 # ============================================================ figure legends
 def _legends(doc, N):
     h(doc, "Figure legends", 1)
-    caption(doc, "Figure 1.", "Recording set-up and processing pipeline. (a) Electrode placement (schematic): masseter channel on the "
-            "left cheek and submental channel under the chin, each with a reference electrode on the zygomatic arch. (b) Signal chain "
-            "from the electrodes to the stored envelopes, and the offline stages: masticatory bouts, chewing cycles and rhythm gaps on "
-            "the masseter channel, phase-end submental events (PSEs) on the submental channel. (c) A representative recording: masseter "
-            "(blue) and submental (orange) envelopes, masticatory bouts (green) with their ends (green lines), bout-end windows "
-            "(yellow), chewing cycles (dots), rhythm gaps (teal bars at the bottom), submental candidates rejected (grey) and accepted "
-            "as PSEs (red), and the marks (black ticks: swallows signalled by the participant and logged by the operator).")
-    caption(doc, "Figure 2.", "Chewing pauses and the signalled swallows in the cohort. (a) Offset of every mark to the nearest "
-            "bout end (pooled over recordings); the bout-end window is shaded. (b) Precision proxy, the percentage of events with a "
-            "mark within the tolerance, for the bout ends, the rhythm gaps and the two-channel PSE detector; dotted lines with open "
-            "markers give the circular-shift chance level. (c) Percentage of marks with an event within the tolerance for the bout "
-            "ends, for the bout ends and rhythm gaps together and for the PSE detector, with chance (dotted). (d) Chewing rate in "
-            "0.5-s bins around the marks lying at least 6 s inside a bout (teal; band, 95% participant-bootstrap interval) and around "
-            "random times inside the same bouts (grey).")
-    caption(doc, "Figure 3.", "Confirmation session, with the parameters of the cohort. (a) A recording: masseter (blue) and "
-            "submental (orange) envelopes, masticatory bouts and their ends (green), bout-end windows (yellow), chewing cycles "
-            "(dots), rhythm gaps (teal bars), PSEs (red) and marks (black ticks). (b) Precision proxy and (c) marks with an event "
-            "within the tolerance, with the circular-shift chance level inside the logged interval (dotted). (d) Enrichment over "
-            "chance within 3 s in the cohort and in the confirmation session (95% participant-bootstrap intervals). (e) Bout ends "
-            "with a mark within 3 s by participant, with the chance level of that participant; the numbers are the bout ends of the "
-            "participant.")
+    caption(doc, "Figure 1.", "Recording set-up, processing pipeline and extracted variables. (a) Electrode placement (schematic): "
+            "masseter channel on the left cheek and submental channel under the chin, each with a reference electrode on the "
+            "zygomatic arch. (b) Signal chain from the electrodes to the stored envelopes, and the offline stages: masticatory "
+            "bouts and chewing cycles on the masseter channel, phase-end submental events (PSEs) on the submental channel. "
+            "(c) The variables extracted from the masseter envelope, drawn on a synthetic envelope (not real data): chewing "
+            "cycles (dots, envelope peaks) and the inter-cycle interval, whose median gives the chewing frequency; masticatory "
+            "bouts (green bars) with their duration and number of cycles; bout ends (green lines), the start of the pauses of "
+            "at least 3 s that close a bout; the swallows signalled by the participant (black ticks); for a signal during "
+            "chewing, the interval that contains it (teal bar) and the first cycle after it; for a signal after a bout, its "
+            "delay from the bout end. The box lists the variables, the key ones in bold. A real recording with "
+            "every detected event, including the submental channel, is shown in Supporting Information Figure S12.")
+    caption(doc, "Figure 2.", "The chewing cycles around the signalled swallows in the cohort. (a) A signal during "
+            "chewing in one participant, chosen automatically as a clear example (containing interval 2.2-3.2 times the "
+            "median, weaker first cycle): masseter (blue) and submental (orange) envelopes scaled to the masseter's 99th "
+            "percentile in the window, chewing cycles (dots) and the logged signal (black tick at 0 s); the interval "
+            "containing the signal is shaded. (b) Signals that did not fall during chewing, relative to the "
+            "nearest bout end (0.5-s bins); the shaded band is the window from 1 s before to 8 s after a bout end, and the "
+            "inset gives the share of all signals in each location. (c) Inter-cycle intervals, divided by the "
+            "median interval of the recording, from the fourth before to the fourth after the interval containing the "
+            f"signal (position 0), around the signals (teal) and around the other eligible intervals of the recording "
+            f"(grey); medians over {N['sr_iv0_n']} participants with 95% participant-bootstrap intervals. (d) Peaks of the "
+            "five cycles before (negative positions) and after (positive) the signal, divided by the median cycle peak of "
+            "the recording. (e) Masseter envelope, divided by its 95th percentile inside the bouts, from the last chewing "
+            "peak into the pauses inside a bout (intervals of 2-5 times the median), with (teal) and without (grey) a "
+            f"signal, in the {N['sr_close_n']} participants with both kinds of pause; the closure (0.1-0.3 s) and "
+            "silence (0.5-1.0 s) windows are shaded.")
+    caption(doc, "Figure 3.", "The pre-specified tests in the confirmation session. (a) H1: the interval containing the "
+            "signal against the other intervals of the recording, divided by the median interval of the recording; one line "
+            "per participant with eligible signals (teal, in the predicted direction; grey, not). (b) H2: the masseter "
+            "envelope 0.1-0.3 s after the last chewing peak at the start of pauses with and without a signal. "
+            "(c) H3: the first cycle after the signal against the other cycles, divided by the median cycle peak. One-sided "
+            "Wilcoxon signed-rank p values, with the Holm adjustment for the two primary tests (H1, H2). (d) Bout ends "
+            "with a signal within 3 s in each participant (bars; number of bout ends in white) against that "
+            "participant's chance level (black marks, mean of 1000 circular shifts of the signals).")
+    caption(doc, "Figure 4.", "Chewing cycles per signalled swallow. (a) Distribution in the cohort and in the confirmation "
+            "session (one value per participant; logarithmic axis; boxes, median and interquartile range; whiskers, the "
+            "most extreme values within 1.5 times the interquartile range). (b) The same "
+            f"quantity in the first and second recording of the {_word(N['cs_rep_n'])} participants recorded twice (filled "
+            "teal), with the chewing cycles per bout for comparison (open grey); the line is identity.")
 
 
 # ============================================================ supporting information
-def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in_main=None, extended=True):
+def _supp_swallow_rhythm(doc, N):
+    """New SI section S5 (revision i): analyses A1-A3 and the pre-specified session test."""
+    import swallow_rhythm as SRM
+    K = SRM.K
+    h(doc, "S5. The chewing cycles around the signalled swallows and the pre-specified session test", 2)
+    para(doc, "Data. The signals are the swallows signalled by the participants and logged by the operator (called marks in "
+              "S6-S18). Chewing cycles are the envelope peaks of S3, with their times converted to the clock of the signals "
+              "(multiplied by 100 and divided by the effective sampling rate); in the confirmation session only the interval "
+              "logged by the operator is used. All quantities are ratios within a recording, so the uncalibrated amplitude and "
+              "the nominal clock of the cycle table cancel. Each participant contributes the median over their events for A1 and "
+              "the mean of their traces for A2 and A3, and the two recordings of a participant in the confirmation session are pooled; comparisons across participants use the "
+              "Wilcoxon signed-rank test. The analyses were defined on the cohort (code: analysis/src/swallow_rhythm.py in "
+              "the public repository).", size=10)
+    para(doc, f"A1, cycle-by-cycle profile. A signal is eligible when the inter-cycle interval that contains it has {_word(K)} "
+              f"cycles of the same bout before and after it ({_word(2 * K + 2)} peaks in one bout). The {_word(2 * K + 1)} "
+              "intervals from the fourth before to the fourth after the containing interval (position 0) are divided by the "
+              f"recording's median within-bout interval, and the {_word(2 * K + 2)} surrounding peaks, five before (negative "
+              "positions) and five after (positive), by the recording's median cycle peak. The reference profile is computed "
+              "in the same way around every other eligible interval of the recording, excluding the containing interval of "
+              "each signal and its two neighbours; a sensitivity reference samples the eligible intervals in proportion to "
+              f"their length, as random times would ({SRM.N_TIME_NULL} per signal of the recording). Each participant contributes the median "
+              "profile of their signals and of their reference intervals.", size=10)
+    para(doc, f"A2, the start of the pauses inside a bout. Intervals of {SRM.PAUSE_MIN:g}-{SRM.PAUSE_MAX:g} times the median "
+              f"within a bout are pauses. A pause has a signal when one falls from {SRM.MARK_PRE:g} s before its first peak to "
+              f"{SRM.MARK_POST:g} s after its last, and has none when no signal falls within {SRM.FAR_S:g} s of its midpoint; "
+              "the other pauses are not used. Both envelopes (0.11-s median filter, divided by their 95th percentile inside "
+              "the bouts) are aligned to the last chewing peak before the pause, from 0.5 s before it to 1.5 s after it, and "
+              f"cut {SRM.GUARD_S:g} s before the next peak; each participant's mean traces with and without a signal are "
+              f"compared {SRM.CLOSURE[0]:.1f}-{SRM.CLOSURE[1]:.1f} s after the peak (closure), "
+              f"{SRM.SILENCE[0]:.1f}-{SRM.SILENCE[1]:.1f} s after it (silence) and at the peak, in the participants with both "
+              "kinds of pause. The same comparison is made 0.3-3 s after the bout ends with and without a signal "
+              "(descriptive).", size=10)
+    para(doc, f"A3, envelopes around the signals. Both envelopes are averaged from {SRM.ML_WIN:g} s before to {SRM.ML_WIN:g} s "
+              f"after each signal and around {SRM.ML_RAND} random times per signal drawn uniformly over the eating period (from "
+              f"the start of the first bout to the end of the last); the metric is the mean within {SRM.ML_CORE:g} s of the "
+              "time. All the signals of a recording were used, including the few outside the eating period. The reference of A1 "
+              "included intervals and cycles two to four positions from a signal, which the profile shows are slightly "
+              "affected, so the A1 comparisons are conservative.", size=10)
+    para(doc, "Two checks added after the session test (3 December 2026, cohort, exploratory; code: "
+              "analysis/src/swallow_rhythm_checks.py). (1) The peak of the cycle after every eligible interval was computed "
+              "as a function of the interval's length, and among intervals of 2-5 and 2-3.5 times the median it was compared "
+              "between intervals that contain a signal and intervals with no signal within 4 s of their midpoint (participant "
+              "medians, Wilcoxon signed-rank test). (2) A weak cycle below the detection threshold joins two intervals into "
+              "one, so the cycles were detected again with a prominence of 10% instead of 20% of the bout's 95th percentile "
+              f"({N['sr_def_cycles']} and {N['sr_low_cycles']} cycles) and A1 was recomputed with its code unchanged (Table "
+              "S5d).", size=10)
+    para(doc, "Pre-specified session test. On 2 December 2026, before A1 and A2 were computed on the confirmation session, the "
+              "hypotheses, the parameters and the decision rules were written down (analysis/PREREG_session_tests.md) and "
+              "committed with the code to the project's version-control repository (commit 1c6582e, 18:58 CET; the outcome "
+              "was added in commit 7ff6c7c, 19:36 CET); the session was then analysed once, "
+              "with the code unchanged, and the outcome was appended to the same document, which is in the public "
+              "repository. Primary hypotheses (one-sided Wilcoxon signed-rank test across participants, α=0.05, with the "
+              "Holm-adjusted p for the pair): H1, the interval containing the signal is longer, relative to the median, than "
+              "the other eligible intervals; H2, the masseter envelope 0.1-0.3 s after the last peak is higher before pauses "
+              "with a signal than before pauses without one. Secondary hypothesis: H3, the first cycle after the signal is "
+              "weaker than the other cycles. Everything else is descriptive. Before the tests were written down, the session "
+              "had been analysed for the concordance of the bout ends and of the PSEs with the signals, the repeatability of "
+              "the sequence metrics and the co-activation of the two channels (S9); its traces had been inspected and A3 had "
+              "been computed on it, so A3 is descriptive. With twelve participants, and fewer eligible "
+              "events than in the cohort, the test had limited power, especially for H2, which needs participants with both "
+              f"kinds of pause: {_word(N['srs_iv0_n'])} participants contributed to H1 and H3 ({N['srs_iv0_ev']} signals) and "
+              f"{_word(N['srs_close_n'])} to H2 ({N['srs_close_ev']} pauses with a signal).", size=10)
+    hdr = ["Position", "Cohort: signal", "Cohort: other", "Cohort: participants", "Cohort: p", "Session: signal",
+           "Session: other", "Session: participants", "Session: p"]
+    add_table(doc, _si_profile_table(N), hdr, bold_first=True)
+    caption(doc, "Table S5a.", "Cycle-by-cycle profile around the signalled swallows (A1): intervals divided by the recording's "
+            "median interval and cycle peaks divided by its median peak, around the signals and around the other eligible "
+            "intervals of the recording (medians over participants). Participants: longer intervals, or weaker cycles, around "
+            "the signals / participants analysed; p, two-sided Wilcoxon signed-rank test (the pre-specified one-sided tests are "
+            "in Table S5c).")
+    hdr = ["Measure", "Cohort: signal", "Cohort: reference", "Cohort: higher", "Cohort: p", "Session: signal",
+           "Session: reference", "Session: higher", "Session: p"]
+    add_table(doc, _si_pause_table(N), hdr, bold_first=True)
+    caption(doc, "Table S5b.", "The start of the pauses inside a bout (A2) and the envelopes around the signals (A3): envelopes "
+            "divided by their 95th percentile inside the bouts; reference, pauses or bout ends without a signal (A2) or random "
+            "times of the eating period (A3). Higher: participants with a higher value with the signal / participants "
+            "analysed; p, two-sided Wilcoxon signed-rank test.")
+    add_table(doc, _si_prereg_table(N), list(_si_prereg_table(N).columns), bold_first=True)
+    caption(doc, "Table S5c.", "Outcome of the pre-specified tests in the confirmation session (run once on 2 December 2026 "
+            "with the code of commit 1c6582e).")
+    add_table(doc, _si_checks_table(N), ["Check", "Signal", "Reference", "Participants", "p"], bold_first=True)
+    caption(doc, "Table S5d.", "The two checks of the cohort added after the session test (exploratory). Next cycle: peak of "
+            "the cycle after an interval, divided by the median cycle peak, after intervals with a signal against intervals "
+            "of the same length range without a signal within 4 s (participants: weaker after a signal / participants with "
+            "both). Detector: interval containing the signal against the other intervals (A1) with the default and the more "
+            "sensitive cycle detector (participants: longer / participants analysed). Medians over participants; p, "
+            "two-sided Wilcoxon signed-rank test.")
+    add_figure(doc, FIG / "fig_sr_swallow_rhythm.png", 6.5)
+    caption(doc, "Figure S5a.", "The cohort. (a) Inter-cycle intervals around the signalled swallows (teal) and around the "
+            "other eligible intervals of the recording (grey), divided by the median interval of the recording (one recording "
+            "per participant); (b) masseter envelope from the last chewing peak into pauses with and without a signalled "
+            "swallow (closure and silence windows shaded); (c) both envelopes around the signals (solid) and around random "
+            "times of the eating period (dotted). Medians over participants with 95% participant-bootstrap intervals.")
+    add_figure(doc, FIG / "fig_srs_swallow_rhythm.png", 6.5)
+    caption(doc, "Figure S5b.", "The confirmation session, with the code and parameters of the cohort: panels as in Figure S5a "
+            "(intervals divided by the median interval of each recording). The per-participant values of the pre-specified "
+            "tests are in Figure 3 of the main text.")
+
+
+def _si_checks_table(N):
+    """Table S5d: the two checks added after the session test (swallow_rhythm_checks.py)."""
+    LI = pd.read_csv(TAB / "SR_long_intervals.csv"); DS = pd.read_csv(TAB / "SR_detector_sensitivity.csv")
+    NP = pd.read_csv(TAB / "SR_nextpeak_by_length.csv")
+    rows = []
+    for _, r in NP.iterrows():
+        hi = "" if not np.isfinite(r.length_to) else f"{r.length_to:g}"
+        rng = f"{r.length_from:g}-{hi}" if hi else f"{r.length_from:g} or more"
+        rows.append((f"Next cycle after intervals of {rng} times the median (all intervals)", f"{r.next_peak_median:.2f}", "-",
+                     str(int(r.n_participants)), "-"))
+    for _, r in LI.iterrows():
+        rows.append((f"Next cycle after intervals of {r.length_from:g}-{r.length_to:g} times the median, with vs without a "
+                     f"signal (lengths {r.length_signal:.2f} vs {r.length_no_signal:.2f})", f"{r.next_peak_signal:.2f}",
+                     f"{r.next_peak_no_signal:.2f}", f"{int(r.n_weaker_with_signal)}/{int(r.n_participants)}", fp(r.p)))
+    for _, r in DS.iterrows():
+        rows.append((f"Interval containing the signal, detector {r.detector} ({int(r.n_cycles)} cycles)",
+                     f"{r.interval0_signal:.2f}", f"{r.interval0_other:.2f}", f"{int(r.n_longer)}/{int(r.n_participants)}",
+                     fp(r.p_interval0)))
+    return pd.DataFrame(rows, columns=["c", "s", "r", "n", "p"])
+
+
+def _si_prereg_table(N):
+    """Table S5c: outcome of the pre-specified session tests."""
+    S = N["SRS_SUMMARY"]
+    rows = []
+    for hyp, metric, lab, below, holm, ok in (
+            ("H1 (primary)", "interval_+0_vs_other", "Interval containing the signal / median, longer", False,
+             N["srs_iv0_holm"], "criterion met (p<0.05); not after Holm adjustment" if N["srs_iv0_ok"] and not N["srs_iv0_holm_ok"]
+             else ("confirmed" if N["srs_iv0_ok"] else "not confirmed")),
+            ("H2 (primary)", "masseter_closure", "Masseter closure, higher before pauses with a signal", False,
+             N["srs_close_holm"], "confirmed" if N["srs_close_ok"] else "not confirmed"),
+            ("H3 (secondary)", "cycle_peak_+1_vs_other", "First cycle after the signal / median peak, weaker", True, "-",
+             "confirmed" if N["srs_pkp1_ok"] else "not confirmed")):
+        r = S.loc[metric]
+        d = int(N["SRS_DIRECTION"].loc[metric, "n_lower" if below else "n_higher"])
+        rows.append((hyp, lab, f"{r.signals:.2f} vs {r.reference:.2f}", f"{d}/{int(r.n_participants)}",
+                     fp(r.p_less if below else r.p_greater), holm, ok))
+    for metric, lab in (("masseter_within_1.5s", "Masseter within 1.5 s of the signal, lower than at random times"),
+                        ("submental_within_1.5s", "Submental within 1.5 s of the signal, lower than at random times")):
+        r = S.loc[metric]
+        rows.append(("A3 (descriptive)", lab, f"{r.signals:.2f} vs {r.reference:.2f}",
+                     f"{int(N['SRS_DIRECTION'].loc[metric, 'n_lower'])}/{int(r.n_participants)}", "-", "-",
+                     "descriptive (computed before the tests were written down)"))
+    return pd.DataFrame(rows, columns=["Hypothesis", "Measure", "Session: signal vs reference", "Participants",
+                                       "One-sided p", "Holm", "Outcome"])
+
+
+def _si_pause_table(N):
+    """Table S5b: the start of the pauses inside a bout (A2) and the envelopes around the signals (A3)."""
+    SR, SRS = N["SR_SUMMARY"], N["SRS_SUMMARY"]
+    lab = [("masseter_closure", "Masseter 0.1-0.3 s after the last peak (closure)"),
+           ("masseter_silence", "Masseter 0.5-1.0 s after the last peak (silence)"),
+           ("masseter_last_peak", "Masseter at the last peak"),
+           ("submental_closure", "Submental 0.1-0.3 s after the last peak"),
+           ("submental_silence", "Submental 0.5-1.0 s after the last peak"),
+           ("submental_last_peak", "Submental at the last peak"),
+           ("masseter_after_bout_end", "Masseter 0.3-3 s after a bout end, with vs without a signal"),
+           ("submental_after_bout_end", "Submental 0.3-3 s after a bout end, with vs without a signal"),
+           ("masseter_within_1.5s", "Masseter within 1.5 s of the signal vs random times"),
+           ("submental_within_1.5s", "Submental within 1.5 s of the signal vs random times")]
+    rows = []
+    for metric, text in lab:
+        cells = [text]
+        for S in (SR, SRS):
+            r = S.loc[metric]
+            if not (r.n_participants >= 3 and pd.notna(r.n_above)):     # too few participants for a paired comparison
+                cells += [f"{r.signals:.2f}" if pd.notna(r.signals) else "-", "-", f"{int(r.n_participants)} participants", "-"]
+                continue
+            cells += [f"{r.signals:.2f}", f"{r.reference:.2f}", f"{int(r.n_above)}/{int(r.n_participants)}", fp(r.p)]
+        rows.append(tuple(cells))
+    return pd.DataFrame(rows, columns=["Measure", "c_s", "c_r", "c_d", "c_p", "s_s", "s_r", "s_d", "s_p"])
+
+
+def _si_profile_table(N):
+    """Table S5a: the cycle-by-cycle profile around the signals, cohort and session."""
+    rows = []
+    SR, SRS = N["SR_SUMMARY"], N["SRS_SUMMARY"]
+    import swallow_rhythm as SRM
+    K = SRM.K
+    items = [(f"interval_{p:+d}_vs_other", "Interval " + ("0 (containing the signal)" if p == 0 else f"{p:+d}"), False)
+             for p in range(-K, K + 1)]
+    items += [(f"cycle_peak_{p:+d}_vs_other", f"Cycle peak {p:+d}", True)
+              for p in list(range(-K - 1, 0)) + list(range(1, K + 2))]
+    for metric, lab, below in items:
+        cells = [lab]
+        for S, DIR in ((SR, N["SR_DIRECTION"]), (SRS, N["SRS_DIRECTION"])):
+            r = S.loc[metric]
+            d = int(DIR.loc[metric, "n_lower" if below else "n_higher"])
+            cells += [f"{r.signals:.2f}", f"{r.reference:.2f}", f"{d}/{int(r.n_participants)}", fp(r.p)]
+        rows.append(tuple(cells))
+    return pd.DataFrame(rows, columns=["Position", "c_s", "c_r", "c_d", "c_p", "s_s", "s_r", "s_d", "s_p"])
+
+
+def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in_main=None, extended=True, order=None,
+               renumber=None, new_sections=None):
     """Supporting Information S1-S17. header/title let other journal formats reuse it
     (e.g. 'Additional file 1' for JNER); cycle_fig_in_main names the main-text figure
     that shows the cycle-detector panels, in which case Figure S3 is not repeated.
     extended=False keeps the S1-S14 content of revision e (the parked JNER package):
     no undercount note, dashboard counts, coupling in S14, rhythm gaps or subgroups."""
-    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
+    """(continued) The sections are built by _sup_s1.._sup_s14, _supp_rhythm_gaps (S15), _supp_subgroups (S16) and
+    _supp_confirmation (S17). order lists the old section numbers in the desired order (default: 1..14, then 15-17 when
+    extended); renumber maps old numbers to new ones in every heading, caption and cross-reference that the old sections
+    write; new_sections maps a position key ("after:<old number>") to a function(doc, N) that writes a new section."""
     p = doc.add_paragraph(); r = p.add_run(header); r.bold = True; r.font.size = Pt(14); p.alignment = CENTER
     para(doc, title or TITLE, italic=True, align=CENTER, size=10)
+    builders = {n: globals()[f"_sup_s{n}"] for n in range(1, 15)}
+    if extended:
+        builders.update({15: lambda d, NN, **k: _supp_rhythm_gaps(d, NN), 16: lambda d, NN, **k: _supp_subgroups(d, NN),
+                         17: lambda d, NN, **k: _supp_confirmation(d, NN)})
+    order = order or sorted(builders)
+    for n in order:
+        n0 = len(_body_items(doc))
+        builders[n](doc, N, extended=extended, cycle_fig_in_main=cycle_fig_in_main)
+        if renumber:
+            _renumber_si(doc, n0, renumber)
+        if new_sections and f"after:{n}" in new_sections:
+            new_sections[f"after:{n}"](doc, N)
+    return doc
+
+
+_SREF = re.compile(r"\bS(\d{1,2})(?=[a-z]?\b)")
+
+
+def _body_items(doc):
+    """Body children without the trailing section properties (new paragraphs are inserted before w:sectPr)."""
+    return [el for el in doc.element.body if not el.tag.endswith("}sectPr")]
+
+
+def _renumber_si(doc, n0, mapping):
+    """Rewrite S-numbers (S6, S6a, S12b...) in the body elements added after index n0 (paragraphs and table cells)."""
+    from docx.text.paragraph import Paragraph
+    from docx.table import Table
+    def fix(par):
+        for run in par.runs:
+            if _SREF.search(run.text):
+                run.text = _SREF.sub(lambda m: "S" + str(mapping.get(int(m.group(1)), int(m.group(1)))), run.text)
+    for el in _body_items(doc)[n0:]:
+        tag = el.tag.split('}')[-1]
+        if tag == "p":
+            fix(Paragraph(el, doc))
+        elif tag == "tbl":
+            for row in Table(el, doc).rows:
+                for cell in row.cells:
+                    for par in cell.paragraphs:
+                        fix(par)
+
+
+def _sup_s1(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S1
     h(doc, "S1. Participant flow and analysis cohort", 2)
     para(doc, f"{N['n_recorded']} individuals were recorded, one recording each, between 14 and 19 October 2025. {N['n_minor']} were "
@@ -1101,6 +1674,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
               "laboratory reference file. The task-isolated pilot used two further participants not part of the cohort. The "
               f"confirmation session of November 2026 ({N['cs_n']} adult volunteers, {N['cs_rec']} recordings) is analysed separately "
               "(S17) and enters no analysis of the cohort.")
+
+
+def _sup_s2(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S2
     h(doc, "S2. Recording system and protocol (full description)", 2)
     para(doc, "Hardware. The acquisition unit is the laboratory's 'Chewing' device (Riente et al., Biosensors 2023): two Muscle Sensor v3 "
@@ -1140,6 +1717,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
               "questionnaire; weight, body mass index, body-fat and muscle percentages and visceral fat by bioimpedance (BF511, OMRON "
               "Healthcare, Japan); handgrip strength of both hands with a digital dynamometer (the higher reading retained); estimated "
               "VO2max from the recovery heart rate after a 3-min step test at a fixed cadence.")
+
+
+def _sup_s3(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S3 cycles
     h(doc, "S3. Chewing-cycle detection and comparison with the legacy run count", 2)
     CL = pd.read_csv(TAB / "CYC_legacy_summary.csv"); CS = pd.read_csv(TAB / "CYC_detector_sensitivity.csv")
@@ -1204,6 +1785,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
         add_figure(doc, FIG / "fig_cycle_detector.png", 6.4)
         caption(doc, "Figure S3.", "(a) Cycle detection inside a bout with the legacy 1-a.u. run threshold; (b) legacy versus peak count; "
                 "(c) merging factor versus envelope floor; (d) cycle rate versus spectral peak.")
+
+
+def _sup_s4(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S4 port
     h(doc, "S4. Software reproduction of the laboratory output", 2)
     PV = pd.read_csv(OUT / "qc_port_validation.csv")
@@ -1216,6 +1801,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     add_table(doc, PV, ["Feature", "n", "r", "Exact match %"],
               fmt={"n": lambda v: str(int(v)), "r": lambda v: f"{v:.4f}", "exact_match_pct": lambda v: f"{v:.1f}"}, bold_first=True)
     caption(doc, "Table S4.", "Port validation against the laboratory reference output (legacy features).")
+
+
+def _sup_s5(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S5 bout-end timing
     h(doc, "S5. Marks and bout-end timing", 2)
     PC = N["PC"]; TT = N["TT"].reset_index(); PE = N["PE"]; PAU = N["PAU"]
@@ -1274,6 +1863,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     add_figure(doc, FIG / "fig_annotation_concordance.png", 6.3)
     caption(doc, "Figure S5 (continued).", "PSEs versus marks per recording and distribution of the PSE-onset-to-mark offset "
             f"(mark minus PSE onset, median {N['offset_med'].lstrip('-')} s; per-recording count correlation Spearman {N['count_rho']}, p={N['count_p']}).")
+
+
+def _sup_s6(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S6 PSE parameters
     h(doc, "S6. PSE detector parameters, candidate-to-event logic and rejection funnel", 2)
     para(doc, "All values are fixed constants of the laboratory script (analisi_chewing.py) and of its port (analysis/src/official.py). "
@@ -1309,6 +1902,16 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     RR = pd.read_csv(TAB / "IV_reject_reasons.csv")
     add_table(doc, RR, ["Outcome", "Candidates"], fmt={"n": lambda v: str(int(v))}, bold_first=True)
     caption(doc, "Table S6b.", f"Rejection funnel over the {N['n_cand']} submental candidates of the cohort.")
+    add_figure(doc, FIG / "fig_example_recording.png", 6.5)
+    caption(doc, "Figure S6.", "A recording of the cohort (participant 11) with every detected event: masseter (blue) and "
+            "submental (orange) envelopes, masticatory bouts (green shading) with their ends (green lines), bout-end windows "
+            "(yellow), chewing cycles (dots), rhythm gaps (teal bars at the bottom), submental candidates rejected (grey triangles) "
+            "and accepted as PSEs (red triangles and shading), and the marks (black ticks: swallows signalled by the participant and "
+            "logged by the operator). The variables are defined on a schematic in Figure 1c of the main text.")
+
+
+def _sup_s7(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S7 nulls
     h(doc, "S7. Chance-level nulls for the PSE detector (whole-recording shift and gate-aware)", 2)
     NU = pd.read_csv(TAB / "IV_null_concordance.csv")
@@ -1327,6 +1930,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
               fmt={"tol_s": lambda v: f"{v:g}", "observed": f2, "null_mean": f2, "null_ci_lo": f2, "null_ci_hi": f2, "enrichment": f2, "p_value": fp,
                    "metric": lambda v: {"specificity": "precision proxy", "recall": "recall (all marks)", "recall_in_scope": "recall (in-window marks)"}.get(v, v)}, bold_first=True)
     caption(doc, "Table S7.", "Observed concordance of the PSE detector versus the two nulls by tolerance.")
+
+
+def _sup_s8(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S8 ablation
     h(doc, "S8. Stage-wise ablation and baseline rules", 2)
     AB = N["abl"]
@@ -1345,6 +1952,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     caption(doc, "Table S8.", "Ablation and baselines at 3-s and 10-s tolerance.")
     add_figure(doc, FIG / "fig_ablation.png", 6.4)
     caption(doc, "Figure S8.", "Precision proxy versus chance (a) and recall (b) at 3 s for every row.")
+
+
+def _sup_s9(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S9 semi-synthetic + plausibility
     h(doc, "S9. Semi-synthetic injection and plausibility", 2)
     SM = pd.read_csv(TAB / "IV_semisynthetic_recall.csv"); PL = pd.read_csv(TAB / "IV_plausibility_summary.csv")
@@ -1370,6 +1981,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
             "without a preceding bout.")
     add_figure(doc, FIG / "fig_internal_validation.png", 6.5)
     caption(doc, "Figure S9.", "Internal validation panels: recall of marks with null band, enrichment by tolerance, semi-synthetic recall, masseter context of candidates.")
+
+
+def _sup_s10(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S10 pilot
     h(doc, "S10. Task-isolated pilot", 2)
     PFt = pd.read_csv(TAB / "IV_pilot_files.csv")
@@ -1389,6 +2004,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     caption(doc, "Table S10.", "Pilot files and provenance flags.")
     add_figure(doc, FIG / "fig_pilot_task_isolated.png", 6.4)
     caption(doc, "Figure S10.", "Pilot traces with ungated detections.")
+
+
+def _sup_s11(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S11 sensitivity
     h(doc, "S11. Parameter sensitivity of the PSE detector", 2)
     SE = pd.read_csv(TAB / "SENS_swallow_params.csv")
@@ -1403,6 +2022,10 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     caption(doc, "Table S11.", "Sensitivity of the PSE counts to the detector parameters.")
     add_figure(doc, FIG / "fig_sensitivity.png", 6.4)
     caption(doc, "Figure S11.", "Event count and rank stability per setting.")
+
+
+def _sup_s12(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S12 co-activation
     h(doc, "S12. In-bout co-activation of the two channels", 2)
     XT = N["XT"]
@@ -1443,12 +2066,16 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
         add_figure(doc, FIG / "fig_submental.png", 6.5)
         caption(doc, "Figure S12b.", "The submental channel in the cohort. (a) Both envelopes over 8 s inside a masticatory bout of "
                 "participant 11, with the detected chewing cycles. (b) Lag of the peak cross-correlation of the high-passed envelopes "
-                "inside bouts, one value per participant (positive: submental after masseter). (c) Cycle-by-cycle amplitude coupling, "
+                "inside bouts, one value per participant (negative: submental after masseter). (c) Cycle-by-cycle amplitude coupling, "
                 "the within-participant Spearman correlation between the masseter peak of each cycle and the submental maximum within "
                 "±0.1 s. (d) Precision proxy within 3 s for the bout-end marker, each stage of the PSE detector and the submental "
                 "rules without the window (bars) against chance (markers), with the percentage of marks recovered (S8). (e) Percentage "
                 "of bout ends followed by a mark in the window when a PSE, or any submental candidate, is present or absent in the "
                 "window (Wilson 95% intervals; Fisher's exact test and a generalised estimating equation clustered by participant; S5).")
+
+
+def _sup_s13(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S13 directionality
     h(doc, "S13. Chewing-band coherence and Granger precedence over whole recordings", 2)
     DS = pd.read_csv(TAB / "DIR_summary.csv")
@@ -1483,11 +2110,15 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
     caption(doc, "Table S13.", f"Directionality summary over the {N['dir_n']} participants of the cohort.")
     add_figure(doc, FIG / "fig_directionality.png", 6.5)
     caption(doc, "Figure S13.", "Coherence versus surrogates, prevalence of significant precedence, net precedence.")
+
+
+def _sup_s14(doc, N, extended=True, cycle_fig_in_main=None):
+    from sensitivity import DEG_DEFAULTS, PHASE_DEFAULTS
     # S14 morphology, mixed models, zero-PSE
     h(doc, "S14. PSE morphology, chewing-submental coupling, within-episode dynamics and zero-PSE participants" if extended
       else "S14. PSE morphology, mixed models and zero-PSE participants", 2)
     if extended:
-        para(doc, f"Sequence metrics and coupling (moved from the main text). The first bout lasted {N['first_bout']} s and held "
+        para(doc, f"Sequence metrics and coupling. The first bout lasted {N['first_bout']} s and held "
                   f"{N['cyc_first_bout']} cycles. PSEs were found in {N['n_valid']} of the {N['n_cohort']} participants "
                   f"({N['pct_valid']}%): {N['pse_n_med']} per participant, {N['pse_rate']} per minute, with a submental work rate of "
                   f"{N['sw_wr']} a.u. and {N['cyc_per_pse']} chewing cycles per PSE (median [IQR]). Chewing and submental "
@@ -1541,10 +2172,6 @@ def build_supp(doc, N, header="Supporting Information", title=None, cycle_fig_in
         add_figure(doc, FIG / "fig_within_episode.png", 4.6)
         caption(doc, "Figure S14b.", "Chewing-cycle rise time (z-scored) across deciles of position in the recording, mean and 95% "
                 "confidence interval over cycles (descriptive, cycles treated as independent), with the mixed-model slope.")
-        _supp_rhythm_gaps(doc, N)
-        _supp_subgroups(doc, N)
-        _supp_confirmation(doc, N)
-    return doc
 
 
 def _selection_sentence(N):
@@ -1656,7 +2283,9 @@ def _supp_confirmation(doc, N):
     n_single = N["cs_n"] - N["cs_two"]
     d1, d2 = pd.Timestamp(CSS.date_first), pd.Timestamp(CSS.date_last)
     dates = (f"{d1.day} and {d2.day} {d2:%B %Y}" if (d1.year, d1.month) == (d2.year, d2.month) else f"{d1.day} {d1:%B %Y} and {d2.day} {d2:%B %Y}")
-    para(doc, f"Participants and protocol. {_word(N['cs_n']).capitalize()} adult volunteers were recorded between {dates} "
+    para(doc, f"Participants and protocol. {_word(N['cs_n']).capitalize()} adult volunteers ({N['cs_women']} women, "
+              f"{N['cs_men']} men; median age {N['cs_age_med']} years, range {N['cs_age_min']}-{N['cs_age_max']}, from the "
+              f"study register) were recorded between {dates} "
               "with the device, electrode placement and signalling procedure of the cohort (S2): "
               "they ate the food sample of the cohort and raised a hand at each swallow, logged by a key "
               f"press of one operator with 1-s resolution. {_word(N['cs_two']).capitalize()} participants were recorded twice in "
@@ -1827,7 +2456,15 @@ def _supp_confirmation(doc, N):
               fmt={"n_participants": lambda v: str(int(v)), "median_first": f2, "median_second": f2, "median_abs_diff": f2,
                    "median_abs_diff_pct": lambda v: f"{v:.0f}", "spearman": f2}, bold_first=True)
     caption(doc, "Table S17k.", "Repeatability between the two successive recordings of the same participant.")
-    para(doc, "The session is illustrated in Figure 3 of the main text.", size=10)
+    add_figure(doc, FIG / "fig3_confirmation.png", 6.5)
+    caption(doc, "Figure S17.", "The confirmation session with the parameters of the cohort. (a) A recording: masseter (blue) "
+            "and submental (orange) envelopes, masticatory bouts and their ends (green), bout-end windows (yellow), chewing "
+            "cycles (dots), rhythm gaps (teal bars), PSEs (red) and marks (black ticks). (b) Precision proxy and (c) marks with "
+            "an event within the tolerance, with the circular-shift chance level inside the logged interval (dotted). "
+            "(d) Enrichment over chance within 3 s in the cohort and in the confirmation session (95% participant-bootstrap "
+            "intervals). (e) Bout ends with a mark within 3 s by participant, with the chance level of that participant; the "
+            "numbers are the bout ends of the participant. The pre-specified tests of the chewing cycles around the signals "
+            "are in S0 and in Figure 3 of the main text.")
 
 
 # ============================================================ title block, acknowledgments
@@ -1839,10 +2476,11 @@ AFFILIATIONS = [
 ]
 CORRESPONDING = ("* Corresponding author: Giuseppe Maulucci, Largo Francesco Vito 1, 00168 Rome, Italy; "
                  "giuseppe.maulucci@unicatt.it; ORCID 0000-0002-2154-319X")
-TOC_SUMMARY = ("Swallows interrupt the chewing rhythm. In {n} adults eating a food sample{again}, the pauses recorded by a "
-               "single masseter surface-electromyography channel, the ends of the chewing bouts and the shorter gaps inside them, "
-               "accounted for {rec} of the signalled swallows, against {chance} expected by chance, so a chewing monitor already "
-               "carries swallow-timing information; a submental channel added little.")
+TOC_SUMMARY = ("In {n} adults eating a food sample, a wearable masseter electromyography sensor recorded the chewing rhythm "
+               "around signalled swallows. The chewing interval that contained a signal lasted {iv0} times a typical "
+               "interval. In a separate session with tests specified in advance, this longer interval met the criterion but "
+               "not the correction for two tests, and a weaker next cycle was confirmed. A median of {cpm} chewing cycles "
+               "accompanied each signalled swallow, almost identically in participants recorded twice.")
 
 
 def _times(enr):
@@ -1852,11 +2490,7 @@ def _times(enr):
 
 
 def toc_summary(N):
-    ok = float(N["cs_boutend_3_p"].lstrip("<>")) < 0.05 and float(N["cs_boutend_enr_lo"]) > 1
-    again = f", and again in a confirmation session of {N['cs_n']} volunteers" if ok else ""
-    rec = (f"{N['rg_boutend_gaps_3_rec']}% and {N['cs_boutend_gaps_3_rec']}%" if ok else f"{N['rg_boutend_gaps_3_rec']}%")
-    chance = (f"{N['rg_boutend_gaps_3_nullrec']}% and {N['cs_boutend_gaps_3_nullrec']}%" if ok else f"{N['rg_boutend_gaps_3_nullrec']}%")
-    return TOC_SUMMARY.format(n=N["n_cohort"], again=again, rec=rec, chance=chance)
+    return TOC_SUMMARY.format(n=N["n_cohort"], iv0=N["sr_iv0"], cpm=N["cyc_per_mark"].split()[0])
 
 
 def _title_block(doc):
@@ -1879,6 +2513,11 @@ FUNDING_NONE = ("Funding. This research did not receive any specific grant from 
 FUNDING = FUNDING_NONE
 
 
+AI_STATEMENT = ("A large language model (Claude, Anthropic, USA) was used to write and revise the analysis code and to draft and "
+                "edit the text of the manuscript under the authors' direction. The authors reviewed all code, results and text and "
+                "take full responsibility for them.")
+
+
 def _acknowledgments(doc):
     h(doc, "Acknowledgments", 1)
     para(doc, FUNDING, size=10)
@@ -1891,21 +2530,18 @@ def _acknowledgments(doc):
               "final version and agree to be accountable for the work.", size=10)
     para(doc, "Ethics. Approved by the Ethics Committee of Università Cattolica del Sacro Cuore (ID 3147); all participants gave written "
               "informed consent.", size=10)
-    para(doc, "Use of generative artificial intelligence. A large language model (Claude, Anthropic) was used to write and revise "
-              "analysis code and to draft and edit the manuscript under the authors' direction; the authors reviewed all code, results "
-              "and text and take full responsibility for them.", size=10)
 
 
 def build_title_page(doc, N):
     _title_block(doc)
     para(doc, f"Keywords: {KEYWORDS}", size=10)
     para(doc, f"Word count: abstract {N['abstract_words']}; main text {N['main_words']} (excluding abstract, references, tables and "
-              f"legends); {len(cite.order)} references; three tables; three figures; Supporting Information S1-S17.", size=10)
+              f"legends); {len(cite.order)} references; two tables; four figures; Supporting Information S1-S19.", size=10)
     _acknowledgments(doc)
     return doc
 
 
-COVER_DATE = "1 December 2026"
+COVER_DATE = "2 December 2026"
 
 
 def build_cover_letter(doc, N):
@@ -1913,31 +2549,22 @@ def build_cover_letter(doc, N):
     para(doc, "To the Editor-in-Chief, Journal of Oral Rehabilitation")
     para(doc, "Dear Editor,")
     para(doc, f"Please consider the enclosed original research article, \"{TITLE}\", for publication in the Journal of Oral Rehabilitation.")
-    ok = float(N["cs_boutend_3_p"].lstrip("<>")) < 0.05 and float(N["cs_boutend_enr_lo"]) > 1
-    para(doc, "Chewing and swallowing are coupled stages of eating, yet wearable chewing monitors do not report swallows, and swallow "
-              "detectors based on submental surface electromyography are validated on command swallows rather than during chewing. "
-              f"In {N['n_cohort']} adults eating a food sample we show that the pauses of the chewing rhythm recorded by a single "
-              "masseter channel mark most of the swallows signalled by the participants: the end of a bout of jaw-elevator activity "
-              f"had a signalled swallow within 3 s {_times(N['pc_boutend_3_enr'])} as often as chance, in denture wearers as in the "
-              "others, the shorter gaps inside the bouts coincided with the swallows signalled while chewing continued, and the "
-              f"two kinds of pause together accounted for {N['rg_boutend_gaps_3_rec']}% of the signalled swallows against "
-              f"{N['rg_boutend_gaps_3_nullrec']}% expected by chance. " + (
-              f"The result was reproduced, with every parameter unchanged, in a separate confirmation session of {N['cs_n']} "
-              f"volunteers ({N['cs_boutend_3_prec']}% against {N['cs_boutend_3_null']}% by chance for the bout ends, "
-              f"{N['cs_boutend_gaps_3_rec']}% against {N['cs_boutend_gaps_3_nullrec']}% for all pauses), in which the number of "
-              f"chewing cycles per signalled swallow, a quantity related to the swallowing threshold, was reproducible between "
-              f"repeated recordings (intraclass correlation {N['cs_rep_icc']}). " if ok else "") +
-              "A submental channel added little: during chewing it is locked to the masseter at zero lag, and a two-channel "
-              "detector recovered fewer signalled swallows than the bout ends on which it is gated. We believe the result is of "
-              "interest to the readers of the Journal of Oral Rehabilitation because it gives swallow timing and the chewing "
-              "cycles per swallow from the jaw-elevator signal that chewing studies already record.")
-    para(doc, "We have kept every claim close to the evidence. No instrumental swallow reference was available, so the pauses are "
-              "characterised by concordance against circular-shift chance levels with the signalled swallows, never as accuracy, "
-              "and because many swallows went unsignalled the precision figures are lower bounds; raising a hand may itself "
-              "interrupt chewing, which the manuscript states and cannot exclude; the confirmation session shares this reference "
-              "and is presented as a test of the fixed parameters, not as a validation. "
-              "The complete pipeline is public and every number in the manuscript is regenerated from the analysis tables and checked "
-              "automatically.")
+    para(doc, "Chewing and swallowing are coupled stages of eating. The number of chewing cycles before a swallow, the "
+              "swallowing threshold, is a classical measure in oral rehabilitation. Imaging studies with few participants have "
+              f"described how a swallow changes the chewing rhythm. We recorded {N['n_cohort']} adults with a wearable masseter "
+              "surface electromyography sensor while they ate a food sample and signalled their swallows. The interval that "
+              f"contained a signal lasted {N['sr_iv0']} times a typical interval, and the next chewing cycle was weaker, as "
+              "after any long interval. Signals clustered about a second after the end of a chewing bout. We tested these "
+              f"features again in a separate confirmation session of {N['cs_n']} volunteers, with every parameter fixed and "
+              "the tests written down in advance. The longer interval met the pre-specified criterion but did not survive "
+              "the adjustment for two tests, the weaker next cycle was confirmed, and a prolonged masseter closure seen in "
+              "the cohort was not confirmed. The number of chewing cycles per signalled swallow was almost identical in the "
+              f"participants recorded twice (intraclass correlation {N['cs_rep_icc']}).")
+    para(doc, "We think the work fits the Journal of Oral Rehabilitation because it measures the coordination of chewing and "
+              "swallowing with a single wearable sensor of the type already used in masticatory research. The participants "
+              "signalled the swallows, so the signals serve as a temporal reference, not as a gold standard. The manuscript "
+              "discusses the limits of this reference, including a possible effect of the hand raise on chewing. The pipeline "
+              "is public, and an automatic check compares every number in the manuscript with the analysis tables.")
     para(doc, "The manuscript is original, is not under consideration elsewhere, and has been approved by all authors. The study was "
               "approved by the Ethics Committee of Università Cattolica del Sacro Cuore (ID 3147) and all participants gave written "
               "informed consent. The authors declare no conflict of interest.")
@@ -1950,31 +2577,31 @@ def build_cover_letter(doc, N):
 STROBE_JOR = [
     ("1a", "Title and abstract", "Indicate the study design with a commonly used term in the title or the abstract", "Abstract, Methods ('cross-sectional study')"),
     ("1b", "Title and abstract", "Provide an informative and balanced summary of what was done and what was found", "Abstract"),
-    ("2", "Background/rationale", "Explain the scientific background and rationale", "1. Introduction, paragraphs 1-2"),
-    ("3", "Objectives", "State specific objectives, including any prespecified hypotheses", "1. Introduction, last paragraph"),
-    ("4", "Study design", "Present key elements of study design early in the paper", "2.1 Participants; 2.5 Confirmation session; Abstract, Methods"),
-    ("5", "Setting", "Describe the setting, locations and relevant dates of recruitment and data collection", "2.1 Participants; Supporting Information S1, S2, S17"),
+    ("2", "Background/rationale", "Explain the scientific background and rationale", "1. Introduction, paragraphs 1-3"),
+    ("3", "Objectives", "State specific objectives, including any prespecified hypotheses", "1. Introduction, last paragraph; 2.5 (hypotheses H1-H3 specified in advance for the confirmation session)"),
+    ("4", "Study design", "Present key elements of study design early in the paper", "2.1 Participants; 2.5 Confirmation session and pre-specified tests; Abstract, Methods"),
+    ("5", "Setting", "Describe the setting, locations and relevant dates of recruitment and data collection", "2.1 Participants; Supporting Information S1, S2, S9"),
     ("6a", "Participants", "Give the eligibility criteria, and the sources and methods of selection of participants", "2.1 Participants (open to any volunteer; exclusions from the analysis); Supporting Information S1"),
-    ("7", "Variables", "Clearly define all outcomes, exposures, predictors, potential confounders and effect modifiers", "2.3-2.6; Table 1 (oral status)"),
-    ("8", "Data sources/measurement", "For each variable of interest, give sources of data and details of methods of assessment", "2.2 Recording system and protocol; Supporting Information S2, S3, S6"),
-    ("9", "Bias", "Describe any efforts to address potential sources of bias", "2.3 (rhythm-gap rule defined on the cohort, tested unchanged in the confirmation session); 2.4 (chance models, eating-period null); 2.6 (detector constants not fitted to the marks); 4. Discussion"),
+    ("7", "Variables", "Clearly define all outcomes, exposures, predictors, potential confounders and effect modifiers", "2.3-2.6; Figure 1c; Table 1 (oral status)"),
+    ("8", "Data sources/measurement", "For each variable of interest, give sources of data and details of methods of assessment", "2.2 Recording system and protocol; 2.3-2.4; Supporting Information S2, S3, S5"),
+    ("9", "Bias", "Describe any efforts to address potential sources of bias", "2.4 (comparisons within participants; random-time reference; chance model for the bout ends); 2.5 (tests specified in advance, run once); 4. Discussion, limitations"),
     ("10", "Study size", "Explain how the study size was arrived at", "2.1 Participants (no a priori calculation; all eligible recordings and all recordings of the confirmation session analysed)"),
-    ("11", "Quantitative variables", "Explain how quantitative variables were handled in the analyses", "2.3; 2.7"),
-    ("12a", "Statistical methods", "Describe all statistical methods, including those used to control for confounding", "2.4; 2.5; 2.7; Supporting Information S14 (partial correlations)"),
-    ("12b", "Statistical methods", "Describe any methods used to examine subgroups and interactions", "2.4 (questionnaire subgroups, exploratory); Supporting Information S16"),
+    ("11", "Quantitative variables", "Explain how quantitative variables were handled in the analyses", "2.3; 2.4 (normalisation within each recording); 2.7"),
+    ("12a", "Statistical methods", "Describe all statistical methods, including those used to control for confounding", "2.4; 2.5; 2.7"),
+    ("12b", "Statistical methods", "Describe any methods used to examine subgroups and interactions", "2.4 (questionnaire subgroups and dental status, exploratory); Supporting Information S8"),
     ("12c", "Statistical methods", "Explain how missing data were addressed", "2.1; Supporting Information S1 (no imputation, available-case analyses); Table 1 (n per variable)"),
-    ("12d", "Statistical methods", "If applicable, describe analytical methods taking account of the sampling strategy", "Convenience sample, unweighted; repeated recordings of the confirmation session: 2.5, Supporting Information S17 (participant bootstrap, clustered model)"),
-    ("12e", "Statistical methods", "Describe any sensitivity analyses", "2.3-2.5 (eating-period null, pause and gap thresholds, first recordings); Supporting Information S3, S5, S11, S15, S17"),
-    ("13a", "Participants", "Report numbers of individuals at each stage of the study", "2.1; Supporting Information S1, S17"),
-    ("13b", "Participants", "Give reasons for non-participation at each stage", "2.1 (minors, recordings without a database record)"),
+    ("12d", "Statistical methods", "If applicable, describe analytical methods taking account of the sampling strategy", "Convenience sample, unweighted; the two recordings of a participant of the confirmation session pooled within participant (2.7)"),
+    ("12e", "Statistical methods", "Describe any sensitivity analyses", "2.4 (random-time reference); Supporting Information S3, S5, S6, S7, S9"),
+    ("13a", "Participants", "Report numbers of individuals at each stage of the study", "2.1; 3.3-3.4 (participants with eligible signals); Supporting Information S1, S9"),
+    ("13b", "Participants", "Give reasons for non-participation at each stage", "2.1 (minors, recordings without a database record); 3.3-3.4 (participants without eligible signals)"),
     ("13c", "Participants", "Consider use of a flow diagram", "Supporting Information S1 (flow described in text)"),
-    ("14a", "Descriptive data", "Give characteristics of study participants", "3.1; Table 1; Supporting Information S17 (recordings of the confirmation session)"),
+    ("14a", "Descriptive data", "Give characteristics of study participants", "3.1; Table 1; Supporting Information S9 (recordings of the confirmation session)"),
     ("14b", "Descriptive data", "Indicate number of participants with missing data for each variable of interest", "Table 1 (column n)"),
-    ("15", "Outcome data", "Report numbers of outcome events or summary measures", "3.1-3.5; Tables 2-3"),
-    ("16a", "Main results", "Give unadjusted estimates and, if applicable, confounder-adjusted estimates and their precision", "3.2-3.5; Tables 2-3"),
+    ("15", "Outcome data", "Report numbers of outcome events or summary measures", "3.2-3.5; Table 2"),
+    ("16a", "Main results", "Give unadjusted estimates and, if applicable, confounder-adjusted estimates and their precision", "3.2-3.5; Table 2; Figures 2-4"),
     ("16b", "Main results", "Report category boundaries when continuous variables were categorised", "Not applicable"),
-    ("16c", "Main results", "If relevant, consider translating estimates of relative risk into absolute risk", "3.5 (absolute probabilities); Supporting Information S5, S17 (risk ratios)"),
-    ("17", "Other analyses", "Report other analyses done, e.g. subgroups, interactions and sensitivity analyses", "3.2-3.5; Supporting Information S5-S17"),
+    ("16c", "Main results", "If relevant, consider translating estimates of relative risk into absolute risk", "3.6 (absolute probabilities); Supporting Information S6, S9"),
+    ("17", "Other analyses", "Report other analyses done, e.g. subgroups, interactions and sensitivity analyses", "3.2-3.6; Supporting Information S5-S19"),
     ("18", "Key results", "Summarise key results with reference to study objectives", "4. Discussion, first paragraph"),
     ("19", "Limitations", "Discuss limitations, taking into account sources of potential bias or imprecision", "4. Discussion, limitations"),
     ("20", "Interpretation", "Give a cautious overall interpretation of results", "4. Discussion"),
@@ -2004,6 +2631,91 @@ def build_graphical_toc(doc, N):
 
 
 # ============================================================ build
+def _build_si(doc, N):
+    return build_supp(doc, N, order=SI_ORDER, renumber=SI_MAP,
+                      new_sections={"after:4": _supp_swallow_rhythm, "after:14": _supp_burst_shape})
+
+
+SI_MAP = {0: 5, 1: 1, 2: 2, 3: 3, 4: 4, 5: 6, 15: 7, 16: 8, 17: 9, 12: 10, 13: 11, 6: 12, 7: 13, 8: 14, 9: 15, 10: 16,
+          11: 17, 14: 18}
+
+
+def _supp_burst_shape(doc, N):
+    """New SI section S19 (3 December 2026): the shape of the submental bursts (burst_shape.py, exploratory)."""
+    import burst_shape as BSM
+    h(doc, "S19. The shape of the submental bursts (exploratory)", 2)
+    para(doc, "Question. Does the shape of a burst identify the swallow, as it does on command swallows? The analysis was "
+              "added after the main analyses and run on the cohort only, because "
+              "the confirmation session had already been viewed. The comparisons and the decision rule were written down "
+              "before the results were seen (code: analysis/src/burst_shape.py).", size=10)
+    para(doc, "Bursts. Peaks of the 0.11-s median-filtered submental envelope, divided by its 95th percentile inside the "
+              f"bouts (prominence at least {BSM.PROM:.2f}, at least {BSM.DIST_S:g} s apart). For each burst: amplitude, duration "
+              "(width at 10% of the prominence), half-width, rise and decay times, symmetry (rise time over rise plus decay "
+              "time), area and number of sub-peaks of the submental burst, and the masseter at the submental peak, its mean "
+              "and maximum over the burst and the ratio of the submental peak to the masseter.", size=10)
+    para(doc, "Groups. After a bout end (from the end of the bout to 8 s after it, before the next bout): bursts followed by "
+              f"a signalled swallow (a signal from {BSM.SIG_PRE:g} s before the peak to {BSM.SIG_POST:g} s after it) and bursts "
+              f"with no signal within {BSM.FAR_END:g} s. Inside the bouts: chewing bursts with no signal within "
+              f"{BSM.FAR_CHEW:g} s, and the largest burst from {BSM.CHEW_PRE:g} s before to {BSM.CHEW_POST:g} s after each "
+              "signal that falls in a bout. Because choosing the largest burst in a window favours larger and longer bursts, "
+              "the last group was also compared with the largest burst chosen by the same rule around random times inside "
+              "the bouts (three per signal, at least 4 s from any signal; this control was added after the first comparison "
+              "had been seen).", size=10)
+    para(doc, "Comparisons. Logistic regression on the standardised features, five-fold cross-validation grouped by "
+              "participant, out-of-fold area under the ROC curve (AUC) with a participant-bootstrap 95% interval, and the AUC "
+              "of each feature alone. Decision rule for the primary comparison (a swallow burst after a bout end against any "
+              "other burst), fixed in advance: AUC at least 0.75, the shape distinguishes the swallow; below 0.65, it does not; "
+              "in between, partial. Before any result was seen, two further checks were added: a burst after a bout end "
+              "differs from a chewing burst also because the masseter is silent there, so the primary comparison was repeated "
+              "with the submental features alone, and the comparison specific to the swallow is the one between bursts after "
+              "a bout end with and without a signal.", size=10)
+    para(doc, f"Result. The primary comparison reached AUC {N['bs_c1']} ({N['bs_c1_lo']}-{N['bs_c1_hi']}), above the threshold of "
+              f"the rule, and {N['bs_c1s']} with the submental features alone; the features that separated the groups were the "
+              "masseter activity and the amplitude of the burst, not its duration, rise, decay or symmetry (Table S19b). The "
+              f"comparison specific to the swallow gave AUC {N['bs_c3']} ({N['bs_c3_lo']}-{N['bs_c3_hi']}): a burst after a bout "
+              "end with a signal had the same shape as one without a signal. The bursts after a bout end "
+              "therefore differ from chewing bursts because chewing has stopped, not because they are swallows; some bursts "
+              "without a signal may be unsignalled swallows, which the reference cannot tell. During chewing, the largest burst "
+              f"around a signal was smaller and broader than the selection-matched control (AUC {N['bs_c4b']}, "
+              f"{N['bs_c4b_lo']}-{N['bs_c4b_hi']}), in line with the slower and weaker cycles around the swallow (S5).", size=10)
+    BS = N["BS"]
+    lab = {"C1": "Swallow burst after a bout end vs any other burst (primary)",
+           "C1s": "The same, submental features only",
+           "C2": "Swallow burst after a bout end vs chewing bursts",
+           "C3": "Swallow burst vs burst after a bout end without a signal (specific to the swallow)",
+           "C3s": "The same, submental features only",
+           "C4": "Largest burst around a signal during chewing vs chewing bursts",
+           "C4b": "The same vs the largest burst around random times (selection-matched)"}
+    rows = [(lab[k], f"{BS.loc[k, 'auc']:.2f} ({BS.loc[k, 'auc_lo']:.2f}-{BS.loc[k, 'auc_hi']:.2f})", str(int(BS.loc[k, 'n_pos'])),
+             str(int(BS.loc[k, 'n_neg'])), str(int(BS.loc[k, 'n_participants_pos']))) for k in ("C1", "C1s", "C2", "C3", "C3s", "C4", "C4b")]
+    add_table(doc, pd.DataFrame(rows, columns=["c", "a", "p", "n", "q"]),
+              ["Comparison", "AUC (95% CI)", "Bursts in the first group", "Bursts in the second group",
+               "Participants in the first group"], bold_first=True)
+    caption(doc, "Table S19a.", "Cross-validated separation of the burst groups by their shape (logistic regression, five folds "
+            "grouped by participant; participant-bootstrap 95% interval).")
+    F = N["BSF"].pivot(index="feature", columns="comparison", values="auc")
+    order = ["submental peak", "duration", "half-width", "rise time", "decay time", "symmetry", "area", "sub-peaks",
+             "masseter at the peak", "masseter mean", "masseter maximum", "submental / masseter"]
+    rows = [(f, f"{F.loc[f, 'C2']:.2f}", f"{F.loc[f, 'C3']:.2f}", f"{F.loc[f, 'C4b']:.2f}") for f in order]
+    add_table(doc, pd.DataFrame(rows, columns=["f", "a", "b", "c"]),
+              ["Feature", "Swallow burst vs chewing burst", "Swallow vs no signal, after a bout end",
+               "During chewing, selection-matched"], bold_first=True)
+    caption(doc, "Table S19b.", "AUC of each feature alone (0.5, no separation; above 0.5, larger values in the first group; "
+            "below 0.5, smaller values).")
+    add_figure(doc, FIG / "fig_burst_shape.png", 6.5)
+    caption(doc, "Figure S19a.", "(a, b) Median submental and masseter envelopes aligned to the submental peak for chewing bursts, "
+            "bursts after a bout end without a signal and bursts after a bout end with a signal (bands, "
+            "interquartile range); (c) AUC of each feature alone; (d) ROC curves of the cross-validated models.")
+    add_figure(doc, FIG / "fig_burst_examples.png", 6.5)
+    caption(doc, "Figure S19b.", "Examples chosen at random with a fixed seed, one per recording: submental bursts after a "
+            "bout end with a signal up to 3 s later (top), after a bout end without a signal (middle) and during chewing "
+            "(bottom), aligned to the submental peak (masseter blue, submental orange, both divided by their 95th percentile "
+            "inside the bouts); black lines, signals.")
+
+
+SI_ORDER = [1, 2, 3, 4, 5, 15, 16, 17, 12, 13, 6, 7, 8, 9, 10, 11, 14]
+
+
 def build():
     REPORT.mkdir(exist_ok=True)
     N = numbers()
@@ -2011,19 +2723,23 @@ def build():
     main = _doc(); build_main(main, N); N["main_words"] = _WORDS["main"]
     _references(main); _tables_section(main, N); _legends(main, N)
     main.save(str(REPORT / "JOR_Main_Text.docx"))
-    si = _doc(); build_supp(si, N); si.save(str(REPORT / "JOR_Supporting_Information.docx"))
+    si = _doc(); _build_si(si, N); si.save(str(REPORT / "JOR_Supporting_Information.docx"))
     tp = _doc(); build_title_page(tp, N); tp.save(str(REPORT / "JOR_Title_Page.docx"))
     cl = _doc(); build_cover_letter(cl, N); cl.save(str(REPORT / "JOR_Cover_Letter.docx"))
     gt = _doc(); build_graphical_toc(gt, N); gt.save(str(REPORT / "JOR_Graphical_TOC.docx"))
     sb = _doc(); build_strobe(sb); sb.save(str(REPORT / "JOR_STROBE_checklist.docx"))
     cite.order.clear(); N.pop("_tables", None)
     both = _doc(); build_main(both, N); _references(both); _tables_section(both, N); _legends(both, N)
-    for fn in ("fig1_setup_pipeline.png", "fig2_boutend.png", "fig3_confirmation.png"):
+    for fn in ("fig1_setup_pipeline.png", "fig2_swallow_cohort.png", "fig3_swallow_session.png", "fig4_cycles_per_swallow.png"):
         add_figure(both, FIG / fn, 6.5)
-    both.add_page_break(); build_supp(both, N)
+    both.add_page_break(); _build_si(both, N)
     out = REPORT / "Chewing_Swallowing_pipeline_EN.docx"; both.save(str(out))
-    print(f"      main text {N['main_words']} words (limit 3000); abstract {N['abstract_words']} words (limit 250); "
-          f"{len(cite.order)} references (limit 30)")
+    # Journal of Oral Rehabilitation, Original Research (author guidelines read on 1 December 2026): Introduction max 500
+    # words, Discussion max 1500, no limit for Materials and Methods; abstract max 250; max 50 references; max 6 figures+tables
+    print(f"      main text {N['main_words']} words (Introduction {N['intro_words']}, limit 500; Discussion "
+          f"{N['discussion_words']}, limit 1500); abstract {N['abstract_words']} words (limit 250); "
+          f"{len(cite.order)} references (limit 50); 2 tables + 4 figures (limit 6)")
+    assert N["intro_words"] <= 500 and N["discussion_words"] <= 1500 and N["abstract_words"] <= 250 and len(cite.order) <= 50
     return out
 
 

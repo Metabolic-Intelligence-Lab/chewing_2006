@@ -74,3 +74,23 @@ seven had both kinds of pause for H2 (27 pauses with a signal).
 
 Tables: analysis/outputs/tables/SRS_*.csv; figure: analysis/outputs/figures/fig_srs_swallow_rhythm.png.
 
+## Corrections found in the audit of 3 December 2026 (the registered code and tests are unchanged)
+- **Count of the Basis table, H3.** "60/69" counted one participant with an exact tie (signal and reference equal) as
+  weaker, because the number weaker was derived as n minus the number higher. The exact count is 59 weaker, 1 tie and 9
+  higher. In the session there are no ties for H1-H3 (5/7, 4/7 and 6/7 stand). Exact counts are now computed from the
+  per-participant pairs by `analysis/src/swallow_rhythm_pairs.py`, which calls the frozen functions with the same seed.
+- **Aggregation row.** The code takes the median over a participant's events for A1, as stated, but the mean of the
+  participant's traces for A2 and A3 (`np.nanmean` and `np.mean` in `swallow_rhythm.py`). The registered test is the
+  code; the text of the manuscript now describes it this way.
+
+## Exploratory checks added after the test (3 December 2026, cohort only; the registered test is unchanged)
+`analysis/src/swallow_rhythm_checks.py`, tables `SR_nextpeak_by_length`, `SR_long_intervals`, `SR_detector_sensitivity`.
+- **H3 is not specific to the signals.** The cycle after any long interval is weaker, and more so the longer the interval
+  (next peak 1.08 of the median after intervals of 0.8-1.2 times the median, 0.78 after 2-3 times, 0.65 after 3-5
+  times). Among intervals of 2-5 times the median, the cycle after an interval with a signal is not clearly weaker than
+  after one with no signal within 4 s (0.68 vs 0.74; 17/29 weaker; p=0.42), although the intervals with a signal are
+  longer (3.25 vs 2.60). Between 2 and 3.5 times (lengths 2.75 vs 2.33) it is weaker (0.63 vs 0.86; 13/19; p=0.032).
+- **Detector sensitivity of H1.** With cycles detected at a prominence of 10% instead of 20% of the bout's 95th
+  percentile (9330 instead of 8372 cycles), the interval containing the signal is 1.83 times the median (other intervals
+  0.98; longer in 62/69 participants): smaller, still present.
+

@@ -145,7 +145,7 @@ def _figure(res, cycles, df, out, example_ids=(11,)):
         a.set_title(f"({'ab'[j]}) Inside a bout, ID {rid}" + ("" if j == 0 else " (median coherence)"), loc="left", fontsize=10, fontweight="bold")
     a = ax[0, 2]
     a.hist(df.lag_ms.dropna(), bins=np.arange(-400, 401, 20), color="0.35")
-    a.axvline(0, color="k", lw=1); a.set_xlabel("lag of peak cross-correlation (ms; >0 submental after masseter)"); a.set_ylabel("participants")
+    a.axvline(0, color="k", lw=1); a.set_xlabel("lag of peak cross-correlation (ms; <0: submental after masseter)"); a.set_ylabel("participants")
     a.set_title("(c) Time-domain lag", loc="left", fontsize=10, fontweight="bold")
     a = ax[1, 0]
     a.hist(df.phase_deg.dropna(), bins=np.arange(-180, 181, 15), color="purple", alpha=.85)

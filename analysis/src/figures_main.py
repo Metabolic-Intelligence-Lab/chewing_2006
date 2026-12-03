@@ -2,8 +2,9 @@
 tables and one example recording). Run after run_all.py.
 
   fig1_setup_pipeline.png  (a) electrode placement schematic, (b) signal chain,
-                           (c) example recording: bouts, bout ends, windows,
-                               marks, cycle peaks, rhythm gaps, PSEs
+                           (c) schematic of the extracted variables (synthetic envelope) and their list
+  fig_example_recording.png  (Supporting Information Figure S6) one real recording with bouts, bout ends,
+                           windows, marks, cycle peaks, rhythm gaps, candidates and PSEs
   fig2_boutend.png         chewing pauses in the cohort: (a) marks relative to the nearest
                            bout end, (b) precision proxy vs tolerance (bout ends,
                            rhythm gaps, PSE detector), (c) marks recovered vs
@@ -15,7 +16,8 @@ tables and one example recording). Run after run_all.py.
                            (d) ablation at 3 s, (e) P(mark | submental event) at bout ends
   fig_within_episode.png   (Supporting Information S14) within-episode dynamics of the
                            chewing cycle
-  fig_toc.png              graphical table of contents (60 x 50 mm)
+  (fig_toc.png             graphical table of contents, 60 x 50 mm, is drawn by figures_rhythm.py; fig_toc() here is
+                            the revision-h version)
 """
 from __future__ import annotations
 
@@ -61,16 +63,156 @@ def _example(raw_dir, phases_dir):
     return res[EXAMPLE_ID][1], ctx[0]
 
 
-def fig1(raw_dir, phases_dir, out):
+INK = "#222222"
+
+
+def _example_axes(ax, raw_dir, phases_dir, title):
+    """One real recording of the cohort with every detected event (Supporting Information Figure S6)."""
     ex, c = _example(raw_dir, phases_dir)
     fs = ex["fs"]; mast, deg = ex["mast"], ex["deg"]; t = np.arange(len(mast)) / fs
     cand, _ = iv.enumerate_candidates(deg, mast, ex["phases"])
     allowed = official.build_allowed_zones(ex["phases"], len(deg))
     cyc = pd.read_csv(OUT / "chew_cycles.csv"); cyc = cyc[cyc.ID == EXAMPLE_ID]
+    ax.plot(t, mast, lw=.6, color=BLUE, label="masseter envelope")
+    ax.plot(t, deg, lw=.6, color=ORANGE, alpha=.9, label="submental envelope")
+    for s, e in ex["phases"]:
+        ax.axvspan(s / fs, e / fs, color=GREEN, alpha=.10, lw=0)
+    for s, e in allowed:
+        ax.axvspan(s / fs, e / fs, color=GOLD, alpha=.22, lw=0)
+    ymax = max(mast.max(), deg.max()) * 1.18
+    for _s, e in ex["phases"]:
+        ax.axvline(e / fs, color=GREEN, lw=1.4, ls="-", alpha=.9)
+    ax.scatter(cyc.t_peak_s, cyc.peak, s=6, color=NAVY, zorder=4, label="chewing cycle")
+    gaps = rg.gap_events(c, cyc.sort_values("t_peak_s"))
+    for _mid, tl, tr, _r in gaps:          # effective-rate seconds -> plot axis (index / nominal rate)
+        ax.axvspan(tl * float(c["fs"]) / fs, tr * float(c["fs"]) / fs, ymin=0, ymax=0.06, color=TEAL, alpha=.8, lw=0)
+    ax.axvspan(0, 0, color=TEAL, alpha=.8, label="rhythm gap (masseter)")
+    rej = cand[~cand.accepted]; acc = cand[cand.accepted]
+    ax.scatter(rej.peak_idx / fs, deg[rej.peak_idx.astype(int)] + 0.03 * ymax, marker="v", s=20, color=GREY, zorder=4, label="submental candidate rejected")
+    ax.scatter(acc.peak_idx / fs, deg[acc.peak_idx.astype(int)] + 0.03 * ymax, marker="v", s=40, color=RED, zorder=5, label="PSE (accepted)")
+    for l, r in ex["events"]:
+        ax.axvspan(l / fs, r / fs, color=RED, alpha=.25, lw=0)
+    # marks are in true seconds; the plot axis is sample index / nominal rate
+    mk = np.asarray(c["annots"], float) * float(c["fs"]) / fs
+    ax.scatter(mk, np.full(len(mk), 0.95 * ymax), marker="|", s=220, color="k", lw=1.8, zorder=6, label="mark (signalled swallow)")
+    ax.plot([], [], color=GREEN, lw=1.4, label="bout end")
+    ax.set_xlim(0, t[-1]); ax.set_ylim(0, ymax)
+    ax.set_xlabel("time (s)"); ax.set_ylabel("envelope (a.u.)")
+    ax.set_title(title, fontsize=9.5, fontweight="bold", loc="left")
+    ax.legend(loc="upper right", fontsize=7, ncol=4, frameon=False, bbox_to_anchor=(1.0, 0.93))
+    ax.tick_params(labelsize=8)
 
-    fig = plt.figure(figsize=(13, 8.6))
-    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.1], width_ratios=[0.9, 1.6],
-                          hspace=0.30, wspace=0.12, left=0.04, right=0.98, top=0.95, bottom=0.08)
+
+def fig_example_recording(raw_dir, phases_dir, out):
+    fig, ax = plt.subplots(figsize=(13, 4.9))
+    fig.subplots_adjust(left=0.05, right=0.99, top=0.90, bottom=0.12)
+    _example_axes(ax, raw_dir, phases_dir, "A recording of the cohort with every detected event")
+    fig.savefig(out, dpi=300); plt.close(fig)
+
+
+def _variables_schematic(ax, axb):
+    """Panel (c) of Figure 1: an idealised masseter envelope (synthetic, not real data) annotated with the variables
+    extracted by the pipeline, and a box listing them (key variables in bold). The definitions are those of Methods 2.3-2.4."""
+    fs = 100.0
+    t = np.arange(0, 25.5, 1 / fs)
+    rng = np.random.default_rng(7)
+    p1 = np.r_[np.arange(1.8, 6.0, 0.64), np.arange(7.30, 10.6, 0.64)]     # bout 1, one interval of 2.6 x the median
+    p2 = np.arange(15.2, 22.1, 0.62)                                          # bout 2
+    peaks = np.r_[p1, p2]
+    amp = 70 + 45 * rng.random(peaks.size)
+    amp[7] *= 0.55                                                            # first cycle after the swallow: weaker
+    amp[8] *= 0.8
+    env = 4 + 2.5 * rng.random(t.size)
+    for pk, am in zip(peaks, amp):
+        env += am * np.exp(-0.5 * ((t - pk) / 0.075) ** 2)
+    pk_y = env[np.searchsorted(t, peaks)]
+    bouts = [(1.55, 10.75), (14.95, 22.3)]
+    gap = (p1[6], p1[7])                                                      # 5.64 -> 7.30 s (1.66 s = 2.6 x 0.64 s)
+    marks = [6.9, 12.3, 23.85]
+    y_bar, y_mark = 178, 207
+
+    ax.plot(t, env, color=BLUE, lw=1.0, zorder=2)
+    ax.scatter(peaks, pk_y, s=18, color=NAVY, zorder=4)
+    for s_, e_ in bouts:                                                      # bouts and bout ends
+        ax.plot([s_, e_], [y_bar, y_bar], color=GREEN, lw=7, solid_capstyle="butt")
+        ax.vlines(e_, 0, y_bar, color=GREEN, lw=2.0, zorder=3)
+    n1, n2 = len(p1), len(p2)
+    ax.text(np.mean(bouts[0]), y_bar + 7, f"masticatory bout ({bouts[0][1] - bouts[0][0]:.1f} s, {n1} cycles)", ha="center",
+            va="bottom", fontsize=9, color=INK, zorder=5, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
+    ax.text(np.mean(bouts[1]), y_bar + 7, f"bout ({bouts[1][1] - bouts[1][0]:.1f} s, {n2} cycles)", ha="center", va="bottom",
+            fontsize=9, color=INK, zorder=5, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
+    ax.text(bouts[0][1] - 0.15, y_bar - 14, "bout end", ha="right", va="center", fontsize=9, color=INK, fontweight="bold")
+    ax.annotate("", xy=(bouts[1][0], 34), xytext=(bouts[0][1], 34), arrowprops=dict(arrowstyle="<->", color=INK, lw=1.0))
+    ax.text(np.mean([bouts[0][1], bouts[1][0]]), 40, "pause \u2265 3 s", ha="center", va="bottom", fontsize=9, color=INK)
+    # the interval that contains a swallow during chewing, and the weaker first cycle after it
+    ax.plot(gap, [-9, -9], color=TEAL, lw=7, solid_capstyle="butt")
+    ax.text(np.mean(gap), -19, "interval containing the signal (2.6 \u00d7 the median)", ha="center", va="top",
+            fontsize=9, color=INK, fontweight="bold")
+    ax.annotate("first cycle after:\nweaker", xy=(p1[7], pk_y[7] + 3), xytext=(p1[7] - 0.3, 132), ha="left", va="bottom",
+                fontsize=9, color=INK, arrowprops=dict(arrowstyle="-", color=INK, lw=0.8))
+    # chewing cycle and inter-cycle interval
+    k = 2
+    ax.annotate("chewing cycle\n(envelope peak)", xy=(p1[k], pk_y[k] + 3), xytext=(p1[k] + 0.2, 150), ha="center", va="bottom",
+                fontsize=9, color=INK, arrowprops=dict(arrowstyle="-", color=INK, lw=0.8))
+    j = 3
+    yb = max(pk_y[n1 + j], pk_y[n1 + j + 1]) + 10
+    ax.annotate("", xy=(p2[j + 1], yb), xytext=(p2[j], yb), arrowprops=dict(arrowstyle="|-|", color=INK, lw=1.0,
+                                                                            mutation_scale=4))
+    ax.text(np.mean(p2[j:j + 2]), yb + 6, "inter-cycle interval\n(chewing frequency = 1 / median)", ha="center", va="bottom",
+            fontsize=9, color=INK)
+    # marks and their matching
+    for m in marks:
+        ax.vlines(m, -4, y_mark - 9, color="0.55", lw=0.8, ls=":", zorder=1)
+    ax.scatter(marks, [y_mark] * len(marks), marker="|", s=320, color="k", lw=2.2, zorder=6)
+    ax.text(marks[1] + 0.25, y_mark, "signalled swallow (hand raise logged by the operator)", ha="left", va="center", fontsize=9,
+            color=INK)
+    ax.annotate("", xy=(marks[1], 96), xytext=(bouts[0][1], 96), arrowprops=dict(arrowstyle="<->", color=INK, lw=1.0))
+    ax.text(bouts[0][1] + 0.25, 106, "signal after the bout end\n(matched if within 3 s)", ha="left", va="bottom", fontsize=9,
+            color=INK, zorder=5, bbox=dict(boxstyle="square,pad=0.15", fc="white", ec="none"))
+    ax.set_xlim(0, 25.5); ax.set_ylim(-34, 222)
+    ax.set_yticks([]); ax.set_xlabel("time (s)", fontsize=9.5); ax.set_ylabel("masseter envelope (a.u.)", fontsize=9.5)
+    ax.tick_params(labelsize=8.5)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.set_title("(c) Variables extracted from the masseter envelope (schematic, not real data)", fontsize=9.5,
+                 fontweight="bold", loc="left")
+    # box: the variables, key ones in bold
+    axb.axis("off")
+    axb.add_patch(FancyBboxPatch((0.03, 0.0), 0.95, 1.0, boxstyle="round,pad=0.01,rounding_size=0.02", linewidth=1.0,
+                                 edgecolor="0.6", facecolor="#F7F7F7", transform=axb.transAxes, clip_on=False))
+    rows = [("g", "Signals during chewing"),
+            ("k", "$\\mathbf{Interval}$ containing the signal / median"),
+            ("k", "$\\mathbf{Strength}$ of the next cycles / median peak"),
+            ("i", "Neighbouring intervals; masseter closure"),
+            ("g", "Signals after a bout"),
+            ("k", "$\\mathbf{Bout\\ end}$: end of a bout, then a pause \u2265 3 s"),
+            ("i", "Signal within 3 s of a bout end, vs chance"),
+            ("g", "Masticatory sequence"),
+            ("i", "Chewing cycles (envelope peaks); frequency"),
+            ("i", "Bouts; bout duration; cycles per bout"),
+            ("k", "$\\mathbf{Chewing\\ cycles\\ per\\ signalled\\ swallow}$"),
+            ("g", "Reference"),
+            ("i", "Signalled swallow: hand raise, logged"),
+            ("g", "Submental channel (secondary)"),
+            ("i", "Co-activation with the masseter; PSEs")]
+    axb.text(0.08, 0.965, "Extracted variables", ha="left", va="top", fontsize=10, fontweight="bold", color=INK,
+             transform=axb.transAxes)
+    axb.text(0.08, 0.915, "key variables in bold", ha="left", va="top", fontsize=8.5, style="italic", color="0.35",
+             transform=axb.transAxes)
+    y = 0.855
+    for kind, txt in rows:
+        if kind == "g":
+            y -= 0.012
+            axb.text(0.08, y, txt, ha="left", va="top", fontsize=9, color=NAVY, fontweight="bold", transform=axb.transAxes)
+        else:
+            axb.text(0.11, y, "\u2022 " + txt, ha="left", va="top", fontsize=8.8, color=INK, transform=axb.transAxes)
+        y -= 0.049
+
+
+def fig1(raw_dir, phases_dir, out):
+    fig = plt.figure(figsize=(13, 10.6))
+    gs = fig.add_gridspec(2, 2, height_ratios=[1.0, 1.32], width_ratios=[0.9, 1.6],
+                          hspace=0.16, wspace=0.12, left=0.04, right=0.98, top=0.96, bottom=0.06)
     # (a) placement schematic
     ax = fig.add_subplot(gs[0, 0]); ax.set_xlim(-2.7, 1.7); ax.set_ylim(-1.55, 1.5); ax.set_aspect("equal"); ax.axis("off")
     ax.add_patch(Ellipse((0, 0), 1.9, 2.4, facecolor="#FBE9D8", edgecolor="0.4", lw=1.2))
@@ -105,7 +247,7 @@ def fig1(raw_dir, phases_dir, out):
         x += w + gap
     offline = [("Baseline", "first 0.5 s\nsubtracted, clipped", "#F4F4F4"),
                ("Masseter: bouts", "median 0.51 s\nadaptive threshold\nbouts >= 3 s", "#E8F3EA"),
-               ("Masseter: cycles", "envelope peaks >= 0.35 s\napart; rhythm gaps\n> 2 x median interval", "#E8F3EA"),
+               ("Masseter: cycles", "envelope peaks >= 0.35 s\napart; intervals and\nstrength per cycle", "#E8F3EA"),
                ("Submental: PSEs", "candidates, exclusion,\nbout-end window,\nevent criteria", "#FDEBD3")]
     x = x0
     for i, (ti, bo, fc) in enumerate(offline):
@@ -114,37 +256,8 @@ def fig1(raw_dir, phases_dir, out):
             _arrow(ax, x + w, 0.24, x + w + gap, 0.24)
         x += w + gap
     ax.text(x0, 0.47, "offline (Python)", fontsize=7.5, color=NAVY, style="italic", transform=ax.transAxes)
-    # (c) example trace
-    ax = fig.add_subplot(gs[1, :])
-    ax.plot(t, mast, lw=.6, color=BLUE, label="masseter envelope")
-    ax.plot(t, deg, lw=.6, color=ORANGE, alpha=.9, label="submental envelope")
-    for s, e in ex["phases"]:
-        ax.axvspan(s / fs, e / fs, color=GREEN, alpha=.10, lw=0)
-    for s, e in allowed:
-        ax.axvspan(s / fs, e / fs, color=GOLD, alpha=.22, lw=0)
-    ymax = max(mast.max(), deg.max()) * 1.18
-    for _s, e in ex["phases"]:
-        ax.axvline(e / fs, color=GREEN, lw=1.4, ls="-", alpha=.9)
-    ax.scatter(cyc.t_peak_s, cyc.peak, s=6, color=NAVY, zorder=4, label="chewing cycle")
-    gaps = rg.gap_events(c, cyc.sort_values("t_peak_s"))
-    for _mid, tl, tr, _r in gaps:          # effective-rate seconds -> plot axis (index / nominal rate)
-        ax.axvspan(tl * float(c["fs"]) / fs, tr * float(c["fs"]) / fs, ymin=0, ymax=0.06, color=TEAL, alpha=.8, lw=0)
-    ax.axvspan(0, 0, color=TEAL, alpha=.8, label="rhythm gap (masseter)")
-    rej = cand[~cand.accepted]; acc = cand[cand.accepted]
-    ax.scatter(rej.peak_idx / fs, deg[rej.peak_idx.astype(int)] + 0.03 * ymax, marker="v", s=20, color=GREY, zorder=4, label="submental candidate rejected")
-    ax.scatter(acc.peak_idx / fs, deg[acc.peak_idx.astype(int)] + 0.03 * ymax, marker="v", s=40, color=RED, zorder=5, label="PSE (accepted)")
-    for l, r in ex["events"]:
-        ax.axvspan(l / fs, r / fs, color=RED, alpha=.25, lw=0)
-    # marks are in true seconds; the plot axis is sample index / nominal rate
-    mk = np.asarray(c["annots"], float) * float(c["fs"]) / fs
-    ax.scatter(mk, np.full(len(mk), 0.95 * ymax), marker="|", s=220, color="k", lw=1.8, zorder=6, label="mark (signalled swallow)")
-    ax.plot([], [], color=GREEN, lw=1.4, label="bout end")
-    ax.set_xlim(0, t[-1]); ax.set_ylim(0, ymax)
-    ax.set_xlabel("time (s)"); ax.set_ylabel("envelope (a.u.)")
-    ax.set_title("(c) Example recording: masticatory bouts (green), bout ends (green lines), bout-end windows (yellow), "
-                 "cycles, rhythm gaps (teal), candidates, PSEs and marks", fontsize=9.5, fontweight="bold", loc="left")
-    ax.legend(loc="upper right", fontsize=7, ncol=4, frameon=False, bbox_to_anchor=(1.0, 0.93))
-    ax.tick_params(labelsize=8)
+    sub = gs[1, :].subgridspec(1, 2, width_ratios=[2.45, 1.0], wspace=0.03)
+    _variables_schematic(fig.add_subplot(sub[0, 0]), fig.add_subplot(sub[0, 1]))
     fig.savefig(out, dpi=300); plt.close(fig)
 
 
@@ -221,7 +334,7 @@ def fig3(raw_dir, phases_dir, out):
     ax = fig.add_subplot(gs[0, 1])
     ax.hist(XT.lag_ms.dropna(), bins=np.arange(-400, 401, 20), color=ORANGE, alpha=.9)
     ax.axvline(0, color="k", lw=1)
-    ax.set_xlabel("lag inside bouts (ms; >0: submental after masseter)"); ax.set_ylabel("participants")
+    ax.set_xlabel("lag inside bouts (ms; <0: submental after masseter)"); ax.set_ylabel("participants")
     ax.yaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_title("(b) Submental-masseter lag", loc="left", fontsize=10, fontweight="bold")
     # (c) cycle-wise amplitude coupling
@@ -322,10 +435,11 @@ def run(raw_dir, phases_dir, outdir=None):
     matplotlib.rcdefaults()          # figures.py sets a seaborn theme earlier in run_all; the main figures use the defaults
     outdir = pathlib.Path(outdir or FIG); outdir.mkdir(parents=True, exist_ok=True)
     fig1(raw_dir, phases_dir, outdir / "fig1_setup_pipeline.png")
+    fig_example_recording(raw_dir, phases_dir, outdir / "fig_example_recording.png")
     fig2(outdir / "fig2_boutend.png")
     fig3(raw_dir, phases_dir, outdir / "fig_submental.png")
     feat = fig_within(outdir / "fig_within_episode.png")
-    fig_toc(raw_dir, phases_dir, outdir / "fig_toc.png")
+    # the graphical table of contents of revision i is drawn by figures_rhythm.fig_toc
     print(f"      main figures saved (within-episode SI figure: {feat})")
     return outdir
 
